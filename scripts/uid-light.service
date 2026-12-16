@@ -1,0 +1,15 @@
+[Unit]
+Description=ProLiant UID status light
+After=systemd-logind.service
+ConditionPathExists=/dev/ipmi0
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/default/uid-light
+ExecStart=/usr/bin/python3 -I /usr/local/lib/obaffle/uid-light.py ${UID_LIGHT_UNIT}
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

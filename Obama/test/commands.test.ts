@@ -38,6 +38,16 @@ describe("parseCommand", () => {
     });
   });
 
+  it("parses the local speech engine switch", () => {
+    assert.deepEqual(parseCommand("ObamaVoice engine piper"), {
+      kind: "command", command: { name: "voice", action: "engine", engine: "piper" },
+    });
+    assert.deepEqual(parseCommand("ObamaVoice engine cartesia"), {
+      kind: "command", command: { name: "voice", action: "engine", engine: "cartesia" },
+    });
+    assert.equal(parseCommand("ObamaVoice engine unknown").kind, "error");
+  });
+
   it("ignores ordinary messages", () => {
     assert.deepEqual(parseCommand("hello there"), { kind: "none" });
   });

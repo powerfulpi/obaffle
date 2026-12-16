@@ -11,6 +11,7 @@ import {
 
 import { pcmStereoToWav } from "./audio.js";
 import { CartesiaTts } from "./cartesia.js";
+import { PiperTts } from "./piper.js";
 import { SHORTCUT_HELP, parseCommand, matchBotMention, matchWakeWord, matchVoiceInstructions, isVoiceStop, type BotCommand } from "./commands.js";
 import type { AppConfig } from "./config.js";
 import { ConversationService } from "./conversation-service.js";
@@ -28,7 +29,7 @@ import { normalizeVoiceAlias, SettingsStore } from "./settings-store.js";
 import { PhoneSettingsStore, DEFAULT_PHONE_SETTINGS } from "./phone-settings.js";
 import { VoiceManager, type VoiceUtterance } from "./voice-manager.js";
 
-const HELP = [
+const helpText = (wakeWord: string) => [
   "**Conversation**",
   "`ObamaText <message>` — reply with text",
   "@mention this bot anywhere in a message — reply with text",
@@ -47,10 +48,12 @@ const HELP = [
   "`ObamaJoin` / `ObamaLeave` — join or leave your voice channel",
   "",
   "**Voice and behavior**",
-  "Say `Obama, stop` to interrupt speech, then ask a follow-up.",
-  "Say `Obama instructions set <text>` anywhere in a sentence to replace server instructions (anyone).",
+  `Say \`${wakeWord}, stop\` to interrupt speech, then ask a follow-up.`,
+  `Say \`${wakeWord} instructions set <text>\` anywhere in a sentence to replace server instructions (anyone).`,
   "`ObamaRestart` — restart the bot (Administrator)",
   "`ObamaVoice list|set <name>|reset`",
+  "`ObamaVoice engine cartesia|piper|status` — choose cloud or local speech for this server",
+  "`ObamaVoice piper list|<voice>` — list local voices or select one for this server",
   "`ObamaVoice model current|worst|toggle|status` — change this server’s speech model",
   "`ObamaVoice emotion list|auto|<emotion>` — choose this server’s speech emotion",
   "`ObamaVoice add <name> <Cartesia voice ID>` / `remove <name>` (admin)",
@@ -58,7 +61,7 @@ const HELP = [
   "`ObamaMemory on|off|status|clear` (admin)",
   "`ObamaPrivacy` — explain voice data handling",
   "",
-  "In voice, mention `Obama` anywhere in what you say, or say `Obama` and then your question.",
+  `In voice, mention \`${wakeWord}\` anywhere in what you say, or say \`${wakeWord}\` and then your question.`,
 ].join("\n");
 
 const PRIVACY =
@@ -73,6 +76,7 @@ export class ObamaBot {
   private readonly conversationMode: ConversationModeService;
   private readonly dmBroadcasts: DmBroadcastService;
   private readonly tts: CartesiaTts;
+  private readonly piperTts: PiperTts;
   private readonly voice: VoiceManager;
   private readonly speechRecognition: ReturnType<typeof createProviders>["speechRecognition"];
   private readonly armedUntil = new Map<string, number>();
@@ -120,6 +124,7 @@ export class ObamaBot {
     this.conversationMode = new ConversationModeService(this.settings, this.conversations, logger);
     this.dmBroadcasts = new DmBroadcastService(logger);
     this.tts = new CartesiaTts(config.cartesiaApiKey, config.cartesiaModel);
+    this.piperTts = new PiperTts(config.piperBinary, config.piperModel);
     this.voice = new VoiceManager(
       this.client,
       config,
@@ -222,7 +227,7 @@ export class ObamaBot {
     const guild = message.guild;
     const member = message.member!;
     if (command.name === "help") {
-      await sendLongReply(message, HELP);
+      await sendLongReply(message, helpText(this.config.wakeWord));
       return;
     }
     if (command.name === "phone") {
@@ -450,8 +455,10 @@ export class ObamaBot {
       if (command.name === "text") {
         await sendLongReply(message, response);
       } else {
-        const voiceId = this.settings.getSelectedVoiceId(guild.id);
-        const audio = await this.tts.synthesize(response, voiceId, this.settings.get(guild.id));
+        const settings = this.settings.get(guild.id);
+        const audio = settings.speechEngine === "piper"
+          ? await this.piperTts.synthesize(response, settings.piperVoice)
+          : await this.tts.synthesize(response, this.settings.getSelectedVoiceId(guild.id), settings);
         const attachment = new AttachmentBuilder(audio.wav, { name: "obama-response.wav" });
         await message.reply({ files: [attachment] });
       }
@@ -514,6 +521,39 @@ export class ObamaBot {
   ): Promise<void> {
     const guildId = message.guild.id;
     const settings = this.settings.get(guildId);
+    if (command.action === "piper") {
+      const voices = await this.piperTts.availableVoices();
+      const selected = settings.piperVoice ?? "default";
+      const listing = voices.length ? voices.map((voice) => `\`${voice}\``).join(", ") : "none installed";
+      if (command.voice === "list") {
+        await message.reply(`Local Piper voices: ${listing}. Current choice: ${voices.includes(selected) ? `**${selected}**` : "unavailable"}.`);
+      } else if (!voices.includes(command.voice)) {
+        await message.reply(`That Piper voice is unavailable. Installed voices: ${listing}.`);
+      } else {
+        await this.settings.mutate(guildId, (value) => {
+          value.piperVoice = command.voice;
+          value.speechEngine = "piper";
+        });
+        await message.reply(`This server now uses local Piper voice **${command.voice}**.`);
+      }
+      return;
+    }
+    if (command.action === "engine") {
+      if (command.engine === "piper") {
+        try {
+          await this.piperTts.checkReady(settings.piperVoice);
+        } catch {
+          await message.reply("Piper is not installed or its model is missing. Check PIPER_BIN and PIPER_MODEL on the bot host.");
+          return;
+        }
+      }
+      if (command.engine === "cartesia" || command.engine === "piper") {
+        const engine = command.engine;
+        await this.settings.mutate(guildId, (value) => { value.speechEngine = engine; });
+      }
+      await message.reply(`Server speech engine: **${settings.speechEngine}**.${settings.speechEngine === "piper" ? " Cartesia voice aliases, model, and emotion settings do not apply to Piper." : ""}`);
+      return;
+    }
     if (command.action === "model") {
       if (command.mode !== "status") {
         await this.settings.mutate(guildId, (value) => {
@@ -690,7 +730,7 @@ export class ObamaBot {
       let response: string;
       if (instructions !== null) {
         if (!instructions) {
-          response = "Say Obama instructions set, followed by the instructions you want me to use.";
+          response = `Say ${this.config.wakeWord} instructions set, followed by the instructions you want me to use.`;
         } else if (instructions.length > 8_000) {
           response = "Instructions must be 8,000 characters or fewer.";
         } else {
@@ -704,7 +744,10 @@ export class ObamaBot {
         }) : "Yes?";
       }
       if (!current()) return;
-      const audio = await this.tts.synthesize(response, this.settings.getSelectedVoiceId(guildId), this.settings.get(guildId));
+      const settings = this.settings.get(guildId);
+      const audio = settings.speechEngine === "piper"
+        ? await this.piperTts.synthesize(response, settings.piperVoice)
+        : await this.tts.synthesize(response, this.settings.getSelectedVoiceId(guildId), settings);
       if (!current()) return;
       if (this.voice.speak(guildId, audio.discordPcm)) {
         this.captions.post(guildId, channelId, "Obama", response);

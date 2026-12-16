@@ -1,6 +1,7 @@
 const ACCESS_PASSWORD = '12616625';
 const AUTH_KEY = 'obama-control-center-auth';
 const $ = (id) => document.getElementById(id);
+const viaServerPanel = location.pathname === '/obama/';
 const isLoginPage = document.body?.dataset?.page === 'login';
 const isDashboardPage = document.body?.dataset?.page === 'dashboard' || !!$('connection');
 
@@ -29,7 +30,7 @@ if (isLoginPage) {
     window.location.href = '/index2.html';
   }
 } else if (isDashboardPage) {
-  if (sessionStorage.getItem(AUTH_KEY) !== 'true') {
+  if (!viaServerPanel && sessionStorage.getItem(AUTH_KEY) !== 'true') {
     window.location.href = '/';
   }
 
@@ -141,13 +142,14 @@ if (isLoginPage) {
     renderBots();
   }
 
-  const events = new EventSource('/api/events');
+  const events = new EventSource('api/events');
   events.addEventListener('snapshot', (event) => {
     const data = JSON.parse(event.data);
     if (token && token !== data.token) clearedThrough = 0;
     token = data.token; bots = data.bots; logs = data.logs; limit = data.logLimit;
     aiLogs = data.aiLogs ?? []; aiLimit = data.aiLogLimit ?? 200;
-    dashboardUrl = data.dashboardUrl; dashboardAvailable = data.dashboardAvailable;
+    dashboardUrl = viaServerPanel ? new URL('overview/', location.href).href : data.dashboardUrl;
+    dashboardAvailable = data.dashboardAvailable;
     $('frame-address').textContent = new URL(dashboardUrl).host;
     $('open-dashboard').href = dashboardUrl;
     connection(true); scheduleLogs(); renderAiLogs();
@@ -171,7 +173,7 @@ if (isLoginPage) {
     if (!connected || pending.has(bot)) return;
     pending.add(bot); $('error').hidden = true; renderBots();
     try {
-      const response = await fetch(`/api/bots/${bot}/${action}`, {
+      const response = await fetch(`api/bots/${bot}/${action}`, {
         method: 'POST', headers: { 'X-Bot-Control': token }, signal: AbortSignal.timeout(20_000),
       });
       const data = await response.json();

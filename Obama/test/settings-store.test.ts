@@ -33,6 +33,7 @@ describe("SettingsStore conversation configuration", () => {
       ...legacySettings,
       speechMode: "current",
       speechEmotion: null,
+      speechEngine: "cartesia",
       shortcutsEnabled: false,
       voices: { original: "current-default", narrator: "narrator-id" },
       conversationChannels: {},
@@ -46,6 +47,7 @@ describe("SettingsStore conversation configuration", () => {
       ...legacySettings,
       speechMode: "current",
       speechEmotion: null,
+      speechEngine: "cartesia",
       shortcutsEnabled: false,
       voices: { original: "current-default", narrator: "narrator-id" },
       conversationChannels: { channel: { chancePercent: 2.5, cooldownSeconds: 90 } },
@@ -75,6 +77,17 @@ describe("SettingsStore conversation configuration", () => {
     assert.deepEqual(reloaded.get("guild-b").conversationChannels, {
       first: { chancePercent: 0.01, cooldownSeconds: 86_400 },
     });
+  });
+
+  it("persists a per-server Piper choice", async (context) => {
+    const directory = await fixture(context);
+    const store = new SettingsStore(directory, "voice-id");
+    await store.load();
+    await store.mutate("guild-a", (settings) => { settings.speechEngine = "piper"; });
+    const reloaded = new SettingsStore(directory, "voice-id");
+    await reloaded.load();
+    assert.equal(reloaded.get("guild-a").speechEngine, "piper");
+    assert.equal(reloaded.get("guild-b").speechEngine, "cartesia");
   });
 
   it("drops malformed saved entries and stores only valid channel settings", async (context) => {

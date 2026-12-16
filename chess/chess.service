@@ -1,0 +1,14 @@
+[Unit]
+Description=Castle chess server
+After=network.target
+[Service]
+Type=simple
+WorkingDirectory=/home/aidensmith/obaffle/chess
+ExecStart=/usr/bin/node /home/aidensmith/obaffle/chess/server.mjs
+Restart=on-failure
+RestartSec=3
+Environment=CHESS_HOST=127.0.0.1
+Environment=CHESS_PORT=3008
+Environment=CHESS_SECURE_COOKIE=1
+[Install]
+WantedBy=default.target

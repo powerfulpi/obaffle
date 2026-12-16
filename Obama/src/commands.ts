@@ -16,6 +16,8 @@ export type BotCommand =
   | { name: "restart" }
   | { name: "privacy" }
   | { name: "voice"; action: "model"; mode: "current" | "worst" | "toggle" | "status" }
+  | { name: "voice"; action: "engine"; engine: "cartesia" | "piper" | "status" }
+  | { name: "voice"; action: "piper"; voice: string }
   | { name: "voice"; action: "emotion"; emotion: SpeechEmotion | "auto" | "list" }
   | { name: "voice"; action: "list" }
   | { name: "voice"; action: "reset" }
@@ -141,6 +143,15 @@ export function parseCommand(content: string, shortcutsEnabled = false): ParseRe
 function parseVoice(args: string[]): ParseResult {
   const action = args[0]?.toLowerCase();
   const choice = args[1]?.toLowerCase();
+  if (action === "piper" && args.length <= 2) {
+    return { kind: "command", command: { name: "voice", action, voice: choice ?? "list" } };
+  }
+  if (action === "engine" && args.length <= 2) {
+    const engine = choice ?? "status";
+    if (engine === "cartesia" || engine === "piper" || engine === "status") {
+      return { kind: "command", command: { name: "voice", action, engine } };
+    }
+  }
   if (action === "model" && args.length <= 2) {
     const mode = choice ?? "status";
     if (mode === "current" || mode === "worst" || mode === "toggle" || mode === "status") {
@@ -175,7 +186,7 @@ function parseVoice(args: string[]): ParseResult {
   return {
     kind: "error",
     message:
-      "Usage: `ObamaVoice model [current|worst|toggle|status]`, `ObamaVoice emotion [list|auto|<emotion>]`, `ObamaVoice list`, `ObamaVoice set <name>`, `ObamaVoice add <name> <Cartesia voice ID>`, `ObamaVoice remove <name>`, or `ObamaVoice reset`.",
+      "Usage: `ObamaVoice engine [cartesia|piper|status]`, `ObamaVoice piper [list|<voice>]`, `ObamaVoice model [current|worst|toggle|status]`, `ObamaVoice emotion [list|auto|<emotion>]`, `ObamaVoice list`, `ObamaVoice set <name>`, `ObamaVoice add <name> <Cartesia voice ID>`, `ObamaVoice remove <name>`, or `ObamaVoice reset`.",
   };
 }
 

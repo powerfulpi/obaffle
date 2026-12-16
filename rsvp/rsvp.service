@@ -1,0 +1,15 @@
+[Unit]
+Description=RSVP invitation server
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/aidensmith/obaffle
+Environment=RSVP_PUBLIC_URL=https://rsvp.shantry.com
+ExecStart=/usr/bin/python3 /home/aidensmith/obaffle/rsvp/app.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

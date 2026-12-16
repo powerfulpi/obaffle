@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """Live, bounded status summary for an interactive Obaffle login."""
 
+import getpass
 import json
 import os
 import re
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
@@ -103,6 +107,174 @@ def line(name, state, detail=""):
     frame(f"  {name:<18} {badge}  {style(detail, '2')}")
 
 
+# Local listeners for this host's Obaffle user services.
+LOGIN_SERVICES = (
+    ("Bot control center", "obaffle-bots.service", 3001),
+    ("Phone + tunnel", "phone-host.service", 3003),
+    ("RadiObama", "radio.service", 3004),
+    ("Drop Zone", "drop-zone.service", 3005),
+    ("Trivia", "trivia.service", 3006),
+    ("RSVP", "rsvp.service", 3007),
+    ("Castle chess", "chess.service", 3008),
+    ("Server panel", "server-panel.service", 3010),
+    ("Shantry status", "shantry-status.service", 3011),
+    ("Minecraft website", "shantry-minecraft-landing.service", 3012),
+    ("TubeDrop", "tubedrop.service", 8765),
+)
+LOGIN_NAME_WIDTH = 38
+
+
+def minecraft_servers():
+    data = Path(os.environ.get("PANEL_DATA") or Path.home() / ".local/share/obaffle-panel")
+    database = (data / "panel.sqlite3").resolve().as_uri()
+    try:
+        with closing(sqlite3.connect(database + "?mode=ro", uri=True, timeout=0.2)) as db:
+            row = db.execute("SELECT value FROM settings WHERE key = 'servers'").fetchone()
+            return json.loads(row[0]) if row else []
+    except (sqlite3.Error, ValueError):
+        return None
+
+
+def unit_states(names, user=True):
+    if not names:
+        return {}
+    args = ["systemctl", "--user"] if user else ["systemctl"]
+    output = run(*args, "show", "--property=Id,ActiveState,ActiveEnterTimestampMonotonic",
+                 "--", *sorted(set(names)))
+    return {
+        fields["Id"]: fields
+        for block in output.split("\n\n")
+        if "Id" in (fields := dict(row.split("=", 1) for row in block.splitlines() if "=" in row))
+    }
+
+
+def listening(port):
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
+
+def login_row(name, state, uptime="—"):
+    color = {"Online": "32", "Running": "32", "Offline": "31",
+             "Unreachable": "31", "Failed": "31"}.get(state, "33")
+    name = "".join(char for char in name if char.isprintable())
+    if len(name) > LOGIN_NAME_WIDTH:
+        name = name[:LOGIN_NAME_WIDTH - 1] + "…"
+    print(f"  {name:<{LOGIN_NAME_WIDTH}} {style(f'{state:<14}', color)} {uptime}")
+
+
+def login_unit(name, unit, probe):
+    state = unit.get("ActiveState", "unknown")
+    started = int(unit.get("ActiveEnterTimestampMonotonic", "0"))
+    uptime = "—"
+    if state == "active":
+        if started:
+            uptime = duration(max(0, time.monotonic() - started / 1_000_000))
+        state = "Online" if probe else "Unreachable"
+    else:
+        state = {"inactive": "Offline", "activating": "Starting",
+                 "deactivating": "Stopping"}.get(state, state.capitalize())
+    return name, state, uptime
+
+
+def login_greeting(rows, inventory_available, animate):
+    issues = [name for name, state, _ in rows if state not in {"Online", "Running", "Not installed"}]
+    if not inventory_available:
+        issues.append("Minecraft inventory unavailable")
+    message = f"Welcome, {getpass.getuser()}. "
+    if issues:
+        message += "Issues detected: " + ", ".join(issues) + "."
+    else:
+        message += "All systems are operational."
+    message = "".join(char for char in message if char.isprintable())
+    if animate and sys.stdout.isatty() and os.environ.get("TERM") not in (None, "", "dumb"):
+        print("  ", end="")
+        delay = min(0.018, 0.9 / len(message))
+        for char in message:
+            print(char, end="", flush=True)
+            time.sleep(delay)
+        print()
+    else:
+        print(f"  {message}")
+
+
+def login_report(animate=False):
+    banner = (
+        "                    ▄      ▄▄▄  ▄▄▄▄  ▄▄▄▄",
+        "                    █     █   █ █   █ █   █",
+        "                    █     █   █ █▀▀▀  █   █",
+        "                    █     █   █ █  ▀▄ █   █",
+        "                    █▄▄▄▄  ▀▀▀  ▀   ▀ ▀▀▀▀",
+        "",
+        " ▄▄▄▄ ▄▄▄▄   ▄▄▄  ▄   ▄  ▄▄▄▄ ▄     ▄▄▄▄▄ ▄▄▄▄  ▄▄▄ ▄▄▄▄▄  ▄▄▄▄",
+        "█     █   █ █   █ ██  █ █     █     █     █   █  █    █   █",
+        "█ ▀▀█ █▀▀▀  █▀▀▀█ █ █ █ █ ▀▀█ █     █▀▀▀  █▀▀▀▄  █    █    ▀▀▀▄",
+        "█   █ █  ▀▄ █   █ █  ██ █   █ █     █     █   █  █    █       █",
+        " ▀▀▀  ▀   ▀ ▀   ▀ ▀   ▀  ▀▀▀  █▄▄▄▄ ▀▀▀▀▀ ▀▀▀▀  ▀▀▀  ▀  ▀▀▀▀",
+    )
+    width = max(map(len, banner))
+    tiles = "◆◇ " * ((width + 2) // 3)
+    print("\n  " + style("╔═" + tiles[:width] + "═╗", "33"))
+    for row in banner:
+        print("  " + style("║ ", "33") + style(row.ljust(width), "1;33") + style(" ║", "33"))
+    print("  " + style("╚═" + tiles[:width] + "═╝", "33"))
+    host_uptime = Path("/proc/uptime").read_text().split()[0]
+    print(f"  {socket.gethostname()}  ·  Host uptime {duration(float(host_uptime))}\n", flush=True)
+    configured = minecraft_servers()
+    servers = configured or []
+    user_names = [name for _, name, _ in LOGIN_SERVICES]
+    user_names.extend(s["unit"] for s in servers if s.get("unit") and s.get("scope") != "system")
+    system_names = [s["unit"] for s in servers if s.get("unit") and s.get("scope") == "system"]
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        users = pool.submit(unit_states, user_names)
+        systems = pool.submit(unit_states, system_names, False)
+        bots = pool.submit(fetch_json, 3001, "/api/state")
+        web = [pool.submit(http_up, port) for _, _, port in LOGIN_SERVICES]
+        games = [pool.submit(listening, s["port"]) if s.get("installed") and s.get("port")
+                 else None for s in servers]
+
+        user_units = users.result()
+        system_units = systems.result()
+        service_rows = [login_unit(label, user_units.get(name, {}), probe.result())
+                        for (label, name, _), probe in zip(LOGIN_SERVICES, web)]
+
+        by_id = {bot["id"]: bot for bot in (bots.result() or {}).get("bots", [])}
+        for bot_id, label in (("obama", "Obama bot"), ("waffle", "Waffle bot")):
+            bot = by_id.get(bot_id, {})
+            state = bot.get("state", "unknown")
+            started = bot.get("startedAt")
+            uptime = duration(max(0, time.time() - datetime.fromisoformat(started).timestamp())) \
+                if state == "running" and started else "—"
+            state = {"running": "Running", "stopped": "Offline"}.get(state, state.capitalize())
+            service_rows.append((label, state, uptime))
+
+        game_rows = []
+        for server, probe in zip(servers, games):
+            label = server.get("name") or server["id"]
+            if not server.get("installed"):
+                game_rows.append((label, "Not installed", "—"))
+                continue
+            units = system_units if server.get("scope") == "system" else user_units
+            game_rows.append(login_unit(label, units.get(server.get("unit"), {}),
+                                        probe is not None and probe.result()))
+
+    print(f"  {'SERVICE':<{LOGIN_NAME_WIDTH}} {'LOCAL STATUS':<14} UPTIME")
+    for row in service_rows:
+        login_row(*row)
+    print(f"\n  {style('Minecraft', '1;36')}  ·  local game port")
+    if configured is None:
+        print("  Server inventory unavailable")
+    elif not servers:
+        print("  No servers configured")
+    for row in game_rows:
+        login_row(*row)
+    print("\n  Run obaffle-status to refresh.\n")
+    login_greeting(service_rows + game_rows, configured is not None, animate)
+    print()
+
+
 def bar(ratio, cells=13):
     filled = max(0, min(cells, round(ratio * cells)))
     color = "1;31" if ratio >= .9 else "1;33" if ratio >= .75 else "1;32"
@@ -161,4 +333,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] in (["--login"], ["--login", "--animate"]):
+        login_report(animate="--animate" in sys.argv)
+    else:
+        main()

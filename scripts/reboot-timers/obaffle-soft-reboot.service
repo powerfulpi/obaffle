@@ -1,0 +1,6 @@
+[Unit]
+Description=Restart Ubuntu userspace
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl --no-block soft-reboot

@@ -1,0 +1,13 @@
+[Unit]
+Description=Send opted-in RSVP email reminders
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/aidensmith/obaffle
+Environment=RSVP_PUBLIC_URL=https://rsvp.shantry.com
+EnvironmentFile=-/home/aidensmith/obaffle/rsvp/data/mail.env
+ExecStart=/usr/bin/python3 /home/aidensmith/obaffle/rsvp/reminders.py
+NoNewPrivileges=true
+

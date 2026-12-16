@@ -83,12 +83,12 @@ it("failed mention responses use the existing command error handling without try
   assert.equal(f.ambient(), 0);
 });
 
-function voiceFixture(transcript: string) {
+function voiceFixture(transcript: string, wakeWord = "Obama") {
   const requests: ConversationRequest[] = [];
   const synthesized: string[] = [];
   const played: string[] = [];
   const context = {
-    config: { wakeWord: "Obama", wakeFollowupMs: 12_000, sttProvider: "test" },
+    config: { wakeWord, wakeFollowupMs: 12_000, sttProvider: "test" },
     speechRecognition: { async transcribe() { return transcript; } },
     logger: { info() {}, warn() {} },
     armedUntil: new Map<string, number>(), activeVoiceResponses: new Map<string, symbol>(),
@@ -103,6 +103,19 @@ function voiceFixture(transcript: string) {
   const utterance = { guildId: "guild", channelId: "voice-channel", userId: "user", pcm: Buffer.alloc(4) };
   return { context, utterance, requests, synthesized, played };
 }
+
+it("Jedediah wakes the voice bot and arms a follow-up", async () => {
+  const f = voiceFixture("Hey Jedediah.", "Jedediah");
+  await methods.handleVoiceUtterance.call(f.context, f.utterance);
+  assert.deepEqual(f.synthesized, ["Yes?"]);
+  assert.ok(f.context.armedUntil.get("guild:user")! > Date.now());
+  f.context.speechRecognition.transcribe = async () => "Tell me about the rodeo";
+  await methods.handleVoiceUtterance.call(f.context, f.utterance);
+  assert.equal(f.requests[0]?.prompt, "Tell me about the rodeo");
+  f.context.speechRecognition.transcribe = async () => "Obama, are you there?";
+  await methods.handleVoiceUtterance.call(f.context, f.utterance);
+  assert.equal(f.requests.length, 1);
+});
 
 it("speech mentioning the name in the middle or end answers the full utterance through the voice pipeline", async () => {
   for (const transcript of ["What do you think, Obama, about pizza?", "Tell me a joke, Obama.", "I heard Obama on television"]) {

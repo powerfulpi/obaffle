@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#ebebeb"><meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Obaffle">
+  <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">
+  <link rel="apple-touch-icon" href="/icon-192.png"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/dashboard.css">
+  <title>Obaffle · Server room</title><script src="/app.js" defer></script>
+</head>
+<body>
+<section id="login" class="login-screen" hidden>
+  <div class="login-card"><img src="/icon.svg" width="64" height="64" alt=""><p class="eyebrow">YOUR SERVER ROOM</p>
+    <h1>Welcome home.</h1><p class="muted">Your worlds, processes, and backups.<br>All in one place.</p>
+    <form id="login-form"><label for="password">Administrator password</label><input id="password" type="password" autocomplete="current-password" required><button class="primary full" type="submit">Open server room</button><p id="login-error" class="error" role="alert"></p></form>
+    <p class="fine">First visit? Your server stores the initial password in<br><code>~/.local/share/obaffle-panel/admin-password.txt</code></p>
+  </div>
+</section>
+<div id="shell" hidden>
+  <aside class="sidebar"><a class="brand" href="#servers" aria-label="Obaffle server room"><img src="/icon.svg" width="36" height="36" alt=""><span>obaffle<span class="brand-sub">SERVER ROOM</span></span></a>
+    <nav aria-label="Main navigation">
+      <button data-view="servers" class="active"><span aria-hidden="true">▤</span>Servers</button>
+      <button data-view="console"><span aria-hidden="true">⌘</span>Console</button>
+      <button data-view="updates"><span aria-hidden="true">↻</span>Updates <span id="update-badge" class="nav-count" hidden></span></button>
+      <button data-view="backups"><span aria-hidden="true">▣</span>Backups</button>
+      <button data-view="processes"><span aria-hidden="true">≋</span>Processes</button>
+      <button data-view="settings"><span aria-hidden="true">⚙</span>Settings</button>
+    </nav>
+    <div class="sidebar-bottom"><span class="connection-dot"></span><span id="connection-label">Connecting</span><button id="logout" class="text-button">Sign out</button></div>
+  </aside>
+  <main>
+    <header class="topbar"><div class="topbar-title"><span class="eyebrow">OBAFFLE / HOME INFRASTRUCTURE</span><h1 id="page-title">Server room</h1><a class="obama-link" href="/obama/">Obama controls</a><div class="top-actions"><span id="last-sync" class="muted"></span><button id="refresh" class="secondary">Refresh</button></div></div><nav class="top-nav" aria-label="Quick navigation"><button data-view="servers" class="active">Servers</button><button data-view="console">Console</button><button data-view="updates">Updates</button><button data-view="backups">Backups</button><button data-view="processes">Processes</button><button data-view="settings">Settings</button></nav></header>
+    <div id="connection-error" class="notice error" hidden role="alert"></div>
+    <div id="job-banner" class="notice" hidden aria-live="polite"></div>
+    <section id="view-servers" class="view servers-layout">
+      <aside class="server-picker" aria-label="Server list"><div class="server-list-widget"><div class="picker-heading"><span class="eyebrow">YOUR SERVERS</span><span id="server-count" class="picker-count"></span></div><label class="search-label" for="server-search">Search servers</label><input id="server-search" type="search" placeholder="Find a server" autocomplete="off"><div id="server-list" class="server-list"></div><button id="register-server" class="primary full">+ Add a server</button></div><section class="calendar-widget" aria-label="Activity calendar"><div class="calendar-header"><strong id="calendar-month"></strong><span id="calendar-subtitle">Recent activity</span></div><div id="activity-calendar" class="calendar-days"></div></section></aside>
+      <div class="servers-content"><div class="intro"><div><span class="eyebrow">YOUR WORLDS</span><h2 id="selected-server-title">Server overview</h2><p class="muted">Manage your server and see what happened recently.</p></div></div>
+      <div id="summary" class="summary-grid"></div><div id="server-cards" class="server-grid"></div>
+      <section id="atm10-preload" class="panel preload-panel" aria-label="Overworld preload" hidden></section>
+      <div class="section-heading"><h2>Recent activity</h2><span class="muted">Operations and alerts</span></div><div id="activity" class="panel"></div></div>
+    </section>
+    <section id="view-console" class="view" hidden>
+      <div class="section-heading"><div><h2>Console</h2><p class="muted">Recent output and Minecraft commands.</p></div><select id="console-server" aria-label="Console server"></select></div>
+      <div class="console-panel"><div class="console-bar"><span>LIVE OUTPUT</span><button id="console-refresh" class="text-button">Refresh output</button></div><pre id="console-output" tabindex="0">Select a server.</pre>
+      <form id="command-form"><span aria-hidden="true">›</span><input id="command" placeholder="Type a Minecraft command, e.g. list" autocomplete="off" aria-label="Minecraft command"><button class="primary" type="submit">Send</button></form></div>
+      <p class="fine">Commands are sent to the server console. Responses appear above. Use server controls to stop or restart.</p>
+    </section>
+    <section id="view-updates" class="view" hidden>
+      <div class="section-heading"><div><h2>Keep your pack current.</h2><p class="muted">Review the release. We’ll keep a copy of the old world.</p></div><button id="check-updates" class="secondary">Check for updates</button></div>
+      <div id="release-content"></div>
+    </section>
+    <section id="view-backups" class="view" hidden>
+      <div class="section-heading"><div><h2>Room to go back.</h2><p class="muted">Independent snapshots, labeled by the version they preserve.</p></div><button id="new-backup" class="secondary">Create backup</button></div>
+      <div id="backup-list"></div><div id="bundled-backups"></div>
+    </section>
+    <section id="view-processes" class="view" hidden>
+      <div class="section-heading"><div><h2>Watch what matters.</h2><p class="muted">Two failed checks trigger an alert. Recovery sends another.</p></div><button id="add-watch" class="primary">Add a watch</button></div>
+      <div id="watch-list"></div><p class="fine">Checks run every 15 seconds. You can mute a watch for one hour while doing maintenance.</p>
+    </section>
+    <section id="view-settings" class="view" hidden>
+      <div class="settings-grid">
+      <article class="panel padded"><p class="eyebrow">ON YOUR PHONE</p><h2>A server room in your pocket.</h2><p class="muted">Add this page to your home screen, open it from there, then enable notifications. On iPhone, use Safari’s Share menu → Add to Home Screen.</p><div class="button-row"><button id="enable-push" class="primary">Enable notifications</button><button id="disable-push" class="secondary">Disable on this device</button><button id="test-push" class="secondary">Send test</button></div><p id="push-status" class="fine"></p></article>
+      <article class="panel padded"><h2>Texts from Jedediah · ntfy</h2><p class="muted">Jedediah delivers informal updates through ntfy or this home-screen app. These are push notifications, not SMS.</p><ol class="fine"><li>Install the ntfy app and allow its notifications.</li><li>Add a subscription. Server: <strong>https://ntfy.sh</strong>.</li><li>Paste the <strong>topic name below</strong> into the topic field—not the full URL. You can name the subscription Jedediah.</li><li>Subscribe, then tap <strong>Send ntfy test</strong> here.</li></ol><label for="ntfy-topic">Your saved topic name</label><input id="ntfy-topic" readonly><div class="button-row"><button id="copy-ntfy-topic" class="secondary">Copy topic name</button><button id="test-ntfy" class="primary">Send ntfy test</button></div><p id="ntfy-status" class="fine" aria-live="polite"></p><p class="fine">Messages in the app but no phone alert? Check ntfy’s notification permission, subscription mute settings, and your phone’s Focus / Do Not Disturb mode. Keep your topic private.</p><details><summary>Change or disable ntfy</summary><form id="ntfy-form"><label for="ntfy-url">ntfy topic URL</label><input id="ntfy-url" type="url" autocomplete="off"><button class="secondary" type="submit">Save notification settings</button></form><p class="fine">Clear the URL to use home-screen web push only.</p></details></article>
+      <article class="panel padded"><h2>Release discovery</h2><p class="muted">ATM10 is checked every six hours through CurseForge. An optional API key uses its documented API instead of the public website feed.</p><form id="cf-form"><label for="cf-key">CurseForge API key</label><input id="cf-key" type="password" autocomplete="off" placeholder="Optional"><p id="cf-status" class="fine"></p><button class="secondary" type="submit">Save API key</button></form></article>
+      <article class="panel padded"><h2>Change password</h2><form id="password-form"><label for="old-password">Current password</label><input id="old-password" type="password" autocomplete="current-password" required><label for="new-password">New password · 12 characters minimum</label><input id="new-password" type="password" autocomplete="new-password" minlength="12" required><button class="secondary" type="submit">Change password and sign out</button></form></article>
+      </div><div class="button-row"><button id="logout-settings" class="text-button">Sign out of this device</button></div>
+    </section>
+    <footer>OBAFFLE <span>Built for your corner of the internet.</span></footer>
+  </main>
+</div>
+<dialog id="modal"><div id="modal-content"></div></dialog><div id="toast" role="status" hidden></div>
+</body></html>

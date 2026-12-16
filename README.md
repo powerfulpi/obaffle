@@ -14,11 +14,13 @@ This is the system-level guide. Each application's own README contains detailed 
 6. [RadiObama: the web radio station](#radiobama-the-web-radio-station)
 7. [TubeDrop: the YouTube downloader](#tubedrop-the-youtube-downloader)
 8. [Drop Zone: the file gallery](#drop-zone-the-file-gallery)
-9. [Disc Master 2000: the optical disc tool](#disc-master-2000-the-optical-disc-tool)
+9. [CD Wizard 69: the optical disc tool](#cd-wizard-69-the-optical-disc-tool)
+10. [Jellyfin disc library](#jellyfin-disc-library)
 10. [The home VPN installer](#the-home-vpn-installer)
 11. [The status display](#the-status-display)
 12. [Gather Round Trivia](#gather-round-trivia)
-13. [Running, data, and maintenance](#running-data-and-maintenance)
+13. [Process watcher](#process-watcher)
+14. [Running, data, and maintenance](#running-data-and-maintenance)
 
 ## The map
 
@@ -30,9 +32,13 @@ This is the system-level guide. Each application's own README contains detailed 
 | [`radio/`](radio/README.md) | Continuous shared radio stream, requests, AI host, admin panel, playlist import | `python3 radio/server.py` | `127.0.0.1:3004` |
 | [`youtube-downloader/`](youtube-downloader/README.md) | Web UI for MP3 and MP4 downloads | `python3 app.py` | `127.0.0.1:8765` |
 | [`dropbox-site/`](dropbox-site/README.md) | Private upload gallery and share links | Gunicorn serving `app:app` | `127.0.0.1:3005` |
-| [`disc-burner/`](disc-burner/README.md) | Terminal tool to inspect, burn, and back up data discs | `python3 disc-burner/disc_burner.py` | Terminal and optical drive |
+| [`rsvp/`](rsvp/README.md) | Simple RSVP invitations and acceptances | `python3 rsvp/app.py` | `127.0.0.1:3007` |
+| [`disc-burner/`](disc-burner/README.md) | CD Wizard 69 for inspecting, burning, backing up, and importing discs | `python3 disc-burner/disc_burner.py` | Terminal and optical drive |
+| [`jellyfin/`](jellyfin/README.md) | Jellyfin server and inserted video disc importer | `docker compose -f jellyfin/compose.yaml up -d` | Port 8096 and optical drive |
 | [`vpn-setup/`](vpn-setup/README.md) | Installs an OpenVPN TCP server and Mac client profile | `sudo bash vpn-setup/install-openvpn-home.sh` | TCP 443 by default |
 | [`scripts/`](scripts/status-report.py) | Reads local service and host status | `python3 scripts/status-report.py` | Terminal |
+| [`scripts/process-watch.py`](scripts/PROCESS_WATCH.md) | Alerts a phone when selected services or processes go down or recover | `process-watch.service` | ntfy phone app |
+| [`server-panel/`](server-panel/README.md) | Minecraft controls, ATM10 update review, full backups, process watches, and Web Push | `server-panel.service` | `https://panel.shantry.com` via loopback port 3010 |
 | [`trivia/`](trivia/README.md) | Live host-and-phone trivia game with preset and Gemini questions | `trivia.service` or `npm start` from `trivia/` | `127.0.0.1:3006` by default |
 
 The top-level `radio-education-import.service` and `.timer` are systemd user units for the Education music pool. Other service units live beside the programs they launch. The top-level `gitignore` is a support file, not an executable.
@@ -41,15 +47,16 @@ The top-level `radio-education-import.service` and `.timer` are systemd user uni
 
 | Component | Runtime and external tools | Accounts or services |
 | --- | --- | --- |
-| Obama | Node.js 22.12+, npm; dependencies in `Obama/package.json` | Discord, configured OpenAI or Gemini, Cartesia; Twilio and a public HTTPS/WebSocket route for phone |
+| Obama | Node.js 22.12+, npm; dependencies in `Obama/package.json` | Discord, configured OpenAI or Gemini, Cartesia by default or local Piper for Discord speech; Twilio and a public HTTPS/WebSocket route for phone |
 | Waffle | Python 3.11+, FFmpeg, yt-dlp, Deno 2.3+ or Node 22+ | Discord and YouTube access |
 | Control center | Obama's Node installation and Waffle's Python environment | The two configured Discord bots |
 | Radio | Python 3, FFmpeg/ffprobe; Node and built Obama output for AI host; yt-dlp for imports | AI and Cartesia for host segments; public playlist metadata for imports |
 | TubeDrop | Python 3.10+, yt-dlp, FFmpeg | YouTube access |
 | Drop Zone | Python, Flask, Gunicorn; FFmpeg for large GIF previews | None for local use |
-| Disc Master 2000 | Python 3, `xorriso`, Linux optical drive access | None |
+| CD Wizard 69 | Python 3, `xorriso`, Linux optical drive access | None |
 | VPN installer | Ubuntu, root access, OpenVPN, OpenSSL, iptables/ip6tables | Router port forwarding for outside access |
 | Gather Round Trivia | Node.js 22+, no package dependencies | Optional Gemini API key for AI questions |
+| RSVP | Python 3, standard library only | None |
 
 Obama and Waffle have separate dependency environments and separate Discord tokens. The component READMEs are the best place for installation details and version-specific troubleshooting.
 
@@ -76,7 +83,7 @@ flowchart LR
     Importers --> RadioMusic[radio/music]
     RadioMusic --> Radio
     Uploads[Drop Zone uploads] --> Library[dropbox-site/data/library]
-    Library --> Burner[Disc Master 2000]
+    Library --> Burner[CD Wizard 69]
     Status[Status display] --> Control
     Status --> Radio
     Status --> Services[systemd and host metrics]
@@ -119,7 +126,7 @@ These arrows show actual code or file dependencies, not a unified installer. Waf
 
 ### Discord voice flow
 
-`ObamaJoin` creates one voice session per Discord server. The bot receives individual users' Opus audio, decodes a completed utterance, rejects audio below the configured duration or loudness thresholds, and sends accepted audio to the selected speech-to-text provider. The transcript is tested for the wake word (default `Obama`) or an open follow-up window. A qualifying prompt goes through the chat provider; Cartesia synthesizes the reply; the bot plays PCM through Discord. `Obama, stop` can interrupt a playing or pending reply. Because wake matching happens **after** transcription, completed speech segments from people in a joined channel can reach the speech provider even when they did not address the bot. Captions, when enabled in code, are Discord messages and persist separately from RAM memory.
+`ObamaJoin` creates one voice session per Discord server. The bot receives individual users' Opus audio, decodes a completed utterance, rejects audio below the configured duration or loudness thresholds, and sends accepted audio to the selected speech-to-text provider. The transcript is tested for the wake word (default `Jedediah`) or an open follow-up window. A qualifying prompt goes through the chat provider; Cartesia or local Piper synthesizes the reply according to the server's speech setting; the bot plays PCM through Discord. Saying the wake word followed by `stop` can interrupt a playing or pending reply. Because wake matching happens **after** transcription, completed speech segments from people in a joined channel can reach the speech provider even when they did not address the bot. Captions, when enabled in code, are Discord messages and persist separately from RAM memory.
 
 Text mentions with images use the configured chat model's vision input. `ObamaImage` uses the separately selected image model and can recreate an attached image. Public links in prompts can be fetched with size, time, redirect, and network-address limits. Provider output and transcripts are logged at normal verbosity; the process itself does not write an audio archive.
 
@@ -196,9 +203,13 @@ The default output is `~/Downloads/YouTube`, grouped by playlist title; `YTDL_OU
 
 `app.py` stores metadata and folder structure in `data/files.sqlite3`, originals in `data/files/`, unfinished chunks in `data/parts/`, generated GIF previews in `data/previews/`, and local original-file paths in `data/library/`. Old incomplete uploads are cleaned on startup. A tokenized `/f/<token>` link downloads the original and survives a rename or folder move. Media and filename URLs can display images, audio, video, and PDFs directly; filename paths can change when the file or folder name changes. Anyone who has a working file URL can access it, so login protection applies to managing files rather than every shared link.
 
-The browser's **Copy internal file location** produces a server-local path under `data/library/`; this is the integration point for Disc Master 2000. Back up the entire `data/` directory to preserve both file bytes and link identity. The included `drop-zone.service` starts Gunicorn with the private `.env` file.
+The browser's **Copy internal file location** produces a server-local path under `data/library/`; this is the integration point for CD Wizard 69. Back up the entire `data/` directory to preserve both file bytes and link identity. The included `drop-zone.service` starts Gunicorn with the private `.env` file.
 
-## Disc Master 2000: the optical disc tool
+## Jellyfin disc library
+
+Press uppercase `J` in CD Wizard 69 to import a video DVD or copy files from a data disc into Jellyfin's Movies library. [Jellyfin setup and optional automatic imports](jellyfin/README.md)
+
+## CD Wizard 69: the optical disc tool
 
 [`disc-burner/README.md`](disc-burner/README.md) lists the keyboard controls. `disc_burner.py` is a curses interface for Linux optical drives. It discovers `/dev/sr*` devices, browses files and folders, builds a burn list, invokes `xorriso` to create a temporary ISO, checks reported capacity, inspects the disc again, and burns after an explicit confirmation. Written rewritable media requires an `ERASE` confirmation; write-once or read-only media is blocked. The app can inspect a data disc, perform a full read-only surface scan, eject or close the tray, and back up a readable data disc to an ISO.
 
@@ -217,6 +228,12 @@ The server routes IPv4 and IPv6 traffic through the home connection and pushes D
 ## Gather Round Trivia
 
 [`trivia/README.md`](trivia/README.md) explains how to run the standalone game, share a LAN or public join link, configure the host PIN and Gemini API key, and add predefined question sets. The `trivia.service` user unit keeps it running on port 3006; the existing `obama-phone` Cloudflare Tunnel should route `trivia.shantry.com` to `http://127.0.0.1:3006`. The host screen shows live answer status and a large final-ten-seconds timer; players answer on their own devices.
+
+## Process watcher
+
+[`scripts/PROCESS_WATCH.md`](scripts/PROCESS_WATCH.md) explains how to subscribe to a private ntfy topic, select user or system services and standalone processes, and run the watcher as a user systemd service. It checks every 15 seconds, alerts after two down checks, and sends a recovery alert. Its selection, topic, and last reported state are private files under the user's home directory.
+
+The [server dashboard](server-panel/README.md) now manages those watches and notifications on this host. It also controls the existing Paper Minecraft server, provides a separate ATM10 installation slot, checks for stable ATM10 updates, and creates independent versioned snapshots before updates and restores. Its phone home-screen app is served at `https://panel.shantry.com`. The standalone watcher service is disabled after importing its configuration.
 
 ## Running, data, and maintenance
 
@@ -240,6 +257,8 @@ The server routes IPv4 and IPv6 traffic through the home connection and pushes D
 | 3005 | Drop Zone | loopback | `drop.shantry.com` through Cloudflare Tunnel |
 | 8765 | TubeDrop | loopback | `you.shantry.com` through Cloudflare Tunnel |
 | 3006 | Gather Round Trivia | loopback | `trivia.shantry.com` through Cloudflare Tunnel |
+| 3007 | RSVP | loopback | `rsvp.shantry.com` through Cloudflare Tunnel |
+| 3010 | Obaffle server panel | loopback | `panel.shantry.com` through Cloudflare Tunnel |
 | 443/TCP | OpenVPN | network listener after installation | Home router port forward, separate from Cloudflare Tunnel |
 
 Port 3002 is the phone code's default; the documented host setup sets `PHONE_PORT=3003` because another local service occupies 3002. These addresses describe configuration in the repository; a local process and a public tunnel route must both be running for a public hostname to work.
@@ -257,6 +276,7 @@ Port 3002 is the phone code's default; the documented host setup sets `PHONE_POR
 | TubeDrop media | `YTDL_OUTPUT`, default `~/Downloads/YouTube` | Disk; outside this repository by default |
 | TubeDrop jobs and sessions | Process memory | Lost on restart |
 | Drop Zone originals, metadata, links | `dropbox-site/data/` | Disk; back up as one unit |
+| RSVP invitations and acceptances | `rsvp/data/` | SQLite database and generated admin password |
 | OpenVPN certificates and profile | `/etc/openvpn/home/`, `/home/aidensmith/Home-Internet-TCP.ovpn` | Host files outside Git |
 
 Private `.env`, `admin.env`, and `service.env` files are host configuration, not documentation. Keep them and generated data out of public commits. A complete backup needs more than the Git repository: preserve uploaded files and SQLite metadata together, radio music and settings, any desired bot settings, TubeDrop output, and VPN keys/profile according to your recovery needs. The existing `.gitignore` files differ by component; check `git status` before committing.

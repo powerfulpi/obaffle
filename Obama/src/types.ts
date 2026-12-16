@@ -33,6 +33,8 @@ export interface ConversationChannelSettings {
 }
 
 export interface GuildSettings extends SpeechOptions {
+  speechEngine: "cartesia" | "piper";
+  piperVoice?: string;
   selectedVoice: string;
   voices: Record<string, string>;
   instructions: string | null;

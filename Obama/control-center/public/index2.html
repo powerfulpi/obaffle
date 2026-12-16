@@ -6,8 +6,8 @@
   <meta name="description" content="Local process controls and live output for Obama and Waffle.">
   <title>Obama + Waffle · Control center</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/style.css">
-  <script src="/app.js" defer></script>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
 </head>
 <body>
   <main>
@@ -36,7 +36,7 @@
         <div class="console-footer"><span id="retention">Recent output stays in memory</span><span id="last-output">Waiting for output</span></div>
       </section>
       <section class="panel overview" aria-labelledby="overview-heading">
-        <div class="panel-heading"><h2 id="overview-heading">Obama overview</h2><a id="open-dashboard" href="http://127.0.0.1:3000" target="_blank" rel="noopener noreferrer" hidden>Open ↗</a></div>
+        <div class="panel-heading"><h2 id="overview-heading">Obama overview</h2><a id="open-dashboard" target="_blank" rel="noopener noreferrer" hidden>Open ↗</a></div>
         <div class="frame-address"><span class="dot" id="frame-dot"></span><span id="frame-address">127.0.0.1:3000</span><button type="button" id="reload-frame" disabled aria-label="Reload Obama overview">↻</button></div>
         <div class="frame-body"><div id="frame-empty" class="empty"><span class="overview-mark" aria-hidden="true">O</span><h3 id="frame-title">Obama is stopped.</h3><p id="frame-note">Start Obama to open its live dashboard here.</p></div><iframe id="obama-frame" title="Obama live connection and server overview" referrerpolicy="no-referrer" hidden></iframe></div>
       </section>

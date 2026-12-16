@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101421">
+<title>Lord Granglebits · Home Hub</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<main aria-label="Lord Granglebits home launcher">
+  <div class="space" aria-hidden="true">
+    <div class="orbit orbit-outer"></div>
+    <div class="orbit orbit-middle"></div>
+    <div class="orbit orbit-inner"></div>
+  </div>
+  <h1 class="wordmark"><span>Lord</span> Granglebits</h1>
+  <nav class="services" aria-label="Home services">
+    <a class="card home" href="http://192.168.1.222:8123">
+      <span class="icon" aria-hidden="true">⌂</span><span class="arrow" aria-hidden="true">↗</span>
+      <strong>Home Assistant</strong>
+    </a>
+    <a class="card music" href="http://192.168.1.222:8095">
+      <span class="icon" aria-hidden="true">♫</span><span class="arrow" aria-hidden="true">↗</span>
+      <strong>Music Assistant</strong>
+    </a>
+    <button class="card sync" type="button" id="soul">
+      <span class="icon" aria-hidden="true">⇄</span><span class="arrow" aria-hidden="true">↗</span>
+      <strong>SoulSync</strong>
+    </button>
+    <a class="card panel" href="https://panel.shantry.com">
+      <span class="icon" aria-hidden="true">▤</span><span class="arrow" aria-hidden="true">↗</span>
+      <strong>Server Panel</strong>
+    </a>
+  </nav>
+</main>
+<dialog id="connection" aria-labelledby="connection-title">
+  <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+  <h2 id="connection-title">Open SoulSync</h2>
+  <p>SoulSync is available through an SSH tunnel. Run this on your computer and leave the terminal open.</p>
+  <code>ssh -N -L 8008:127.0.0.1:8008 aidensmith@192.168.1.222</code>
+  <a class="open" href="http://127.0.0.1:8008">Open SoulSync ↗</a>
+</dialog>
+</body>
+</html>

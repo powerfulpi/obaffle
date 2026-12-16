@@ -1,0 +1,14 @@
+[Unit]
+Description=Obaffle process watcher and phone alerts
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /home/aidensmith/obaffle/scripts/process-watch.py run
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

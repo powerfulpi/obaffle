@@ -1,0 +1,10 @@
+[Unit]
+Description=Check RSVP email reminders every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+Unit=rsvp-reminders.service
+
+[Install]
+WantedBy=timers.target

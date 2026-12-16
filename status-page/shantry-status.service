@@ -1,0 +1,10 @@
+[Unit]
+Description=Shantry public status page
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/obaffle/status-page/app.py
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

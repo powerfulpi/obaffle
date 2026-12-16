@@ -1,0 +1,16 @@
+[Unit]
+Description=Import inserted video discs into Jellyfin
+After=local-fs.target
+
+[Service]
+Type=simple
+User=aidensmith
+Group=aidensmith
+SupplementaryGroups=cdrom
+WorkingDirectory=/home/aidensmith/obaffle/jellyfin
+ExecStart=/usr/bin/python3 /home/aidensmith/obaffle/jellyfin/import_disc.py --watch
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

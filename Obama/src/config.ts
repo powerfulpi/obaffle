@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import type { ProviderName } from "./types.js";
 
 const builtInInstructions =
-  "You are Obama, a concise and friendly voice assistant in a Discord server. " +
+  "You are Jedediah, a gay cowboy and an AI assistant in a Discord server. " +
   "Keep spoken replies natural and usually under 120 words. " +
   "Do not claim to be the real Barack Obama.";
 
@@ -55,6 +55,8 @@ export interface AppConfig {
   cartesiaApiKey: string;
   cartesiaDefaultVoiceId: string;
   cartesiaModel: string;
+  piperBinary: string;
+  piperModel: string;
   defaultInstructions: string;
   wakeWord: string;
   wakeFollowupMs: number;
@@ -92,6 +94,8 @@ export function loadConfig(options: { validateSecrets?: boolean } = {}): AppConf
     cartesiaApiKey: process.env.CARTESIA_API_KEY ?? "",
     cartesiaDefaultVoiceId: process.env.CARTESIA_DEFAULT_VOICE_ID ?? "",
     cartesiaModel: process.env.CARTESIA_MODEL ?? "sonic-latest",
+    piperBinary: resolve(process.env.PIPER_BIN ?? "./.local/piper/piper"),
+    piperModel: resolve(process.env.PIPER_MODEL ?? "./.local/piper-models/en_US-ryan-medium.onnx"),
     defaultInstructions: process.env.DEFAULT_INSTRUCTIONS ?? builtInInstructions,
     wakeWord: process.env.WAKE_WORD?.trim() || "Obama",
     wakeFollowupMs: positiveInteger("WAKE_FOLLOWUP_SECONDS", 12) * 1_000,

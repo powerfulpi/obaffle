@@ -22,7 +22,7 @@ The phone server waits for Twilio to confirm that each spoken reply has finished
 
 Use the same host and secret in the Twilio webhook URL as in `.env`. The phone server listens on loopback; do not expose port 3002 directly. Keep the webhook URL secret because it grants access to your paid call bridge. The server limits calls to 15 minutes and logs transcribed caller speech to the console. Twilio, your speech provider, AI provider, and Cartesia process call data; obtain caller consent where required. Twilio bills the number and incoming minutes separately from provider usage.
 
-A Discord bot that can converse in voice channels and text channels. It supports OpenAI or Gemini for responses, either provider for speech recognition, and Cartesia for every spoken response.
+A Discord bot that can converse in voice channels and text channels. It supports OpenAI or Gemini for responses, either provider for speech recognition, and selectable Cartesia or local Piper speech for Discord replies.
 
 The bot is intentionally configured to identify itself as an assistant rather than the real Barack Obama. Only use a Cartesia voice you have permission to use, and disclose the bot and its audio processing to everyone in a voice channel.
 
@@ -36,6 +36,7 @@ The bot is intentionally configured to identify itself as an assistant rather th
 - `ObamaImage <prompt>` generates a PNG image attachment using Gemini or OpenAI.
 - `ObamaJoin` and `ObamaLeave` control the voice-channel connection.
 - Named Cartesia voice aliases, with an immutable `original` alias from the environment.
+- Per-server switch between Cartesia and local Piper for voice replies and `ObamaSpeak`.
 - Per-server custom instructions.
 - Per-server runtime memory toggle and clear command.
 - Conversation contents are RAM-only and always disappear when the process restarts.
@@ -50,10 +51,10 @@ The bot is intentionally configured to identify itself as an assistant rather th
 
 - Node.js 22.12 or newer.
 - A Discord application and bot token.
-- A Cartesia API key and a voice ID you are authorized to use.
+- A Cartesia API key and a voice ID you are authorized to use for the default engine and phone calls.
 - An OpenAI API key, a Gemini API key, or both, depending on the provider settings.
 
-No system FFmpeg installation is required. The bot uses raw 48 kHz PCM and a JavaScript Opus codec.
+Piper mode requires FFmpeg for conversion to Discord's 48 kHz stereo PCM. Cartesia mode does not require system FFmpeg.
 
 ## Discord setup
 
@@ -92,6 +93,24 @@ GEMINI_API_KEY=...
 ```
 
 Providers can be mixed. The default low-cost combination uses OpenAI for replies and Gemini for transcription, so it needs both API keys. For a single-provider setup, use either example above. Cartesia remains required in every configuration.
+
+### Local Piper speech on this host
+
+This AMD A6-3600 lacks AVX. The current `piper-tts` Python package installs here but exits with an illegal CPU instruction. The older standalone Piper binary works with a compatible voice model. From `Obama/`, install the tested pair:
+
+```bash
+mkdir -p .local/piper-models
+curl -fL -o .local/piper-linux.tar.gz https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz
+tar -xzf .local/piper-linux.tar.gz -C .local
+curl -fL -o .local/piper-models/en_US-ryan-medium.onnx https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/ryan/medium/en_US-ryan-medium.onnx
+curl -fL -o .local/piper-models/en_US-ryan-medium.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/ryan/medium/en_US-ryan-medium.onnx.json
+```
+
+Run `ffmpeg -version` to check the conversion dependency, then test with `printf 'Hello from Piper.\n' | .local/piper/piper --model .local/piper-models/en_US-ryan-medium.onnx --output_file .local/piper-test.wav`. The bot defaults to these local paths when launched from `Obama/`; `PIPER_BIN` and `PIPER_MODEL` can override them. The files are ignored by Git. The Ryan voice is suitable for personal testing; check the voice's model card and training-data terms before redistributing it or using it commercially.
+
+To add the optional `lessac` and `alba` voices, place their [Lessac model and JSON](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/lessac/medium) or [Alba model and JSON](https://huggingface.co/rhasspy/piper-voices/tree/217ddc7/en/en_GB/alba/medium) beside the configured model. Run `ObamaVoice piper list` in Discord to see the installed voices and `ObamaVoice piper alba` to switch that Discord server to Alba. The choice applies to voice replies and `ObamaSpeak` and is saved across restarts. Use `ObamaVoice piper default` to select the model configured by `PIPER_MODEL`.
+
+After restarting the bot with the new code, send `ObamaVoice engine piper` in a server to use local speech there, or `ObamaVoice engine cartesia` to switch back. `ObamaVoice engine status` shows the current choice. `ObamaSpeak` follows the same setting. Cartesia voice aliases, emotion, and model settings apply only when Cartesia is selected. The phone process and RadiObama continue using Cartesia. Speech recognition and AI replies still use their configured providers.
 
 ### Lowest-cost model defaults
 
@@ -136,6 +155,8 @@ Commands are case-insensitive. Settings-changing commands require the Discord **
 | `ObamaLeave` | Leave the server's voice channel. |
 | `ObamaRestart` | Restart the entire bot (Administrator or server owner only). |
 | `ObamaVoice model current\|worst\|toggle\|status` | Anyone can switch server speech mode. Current uses CARTESIA_MODEL; worst uses Sonic 3 (2026-01-12), the oldest supported snapshot, at minimum speed 0.6. |
+| `ObamaVoice engine cartesia\|piper\|status` | Anyone can switch this server's Discord speech and `ObamaSpeak` between Cartesia and local Piper. |
+| `ObamaVoice piper list` / `ObamaVoice piper <voice>` | List installed local voices or select one and enable Piper for this server. |
 | `ObamaVoice emotion list\|auto\|<emotion>` | Anyone can choose a server emotion (e.g. angry, sad, happy); auto/reset restores automatic emotion. Saved across restarts; applies to voice replies and ObamaSpeak. |
 | `ObamaVoice list` | List voice aliases and show the selected alias. |
 | `ObamaVoice set <name>` | Select a saved alias. |
@@ -165,7 +186,7 @@ Before calling the speech-recognition API, the bot discards audio shorter than `
 Wake matching recognizes the whole name anywhere in a transcript, case-insensitively.
 `Obama, tell me a joke`, `What do you think, Obama, about pizza?`, and
 `Tell me a joke, Obama` all trigger a voice response. When the name comes later,
-the full utterance is retained as the question. Words such as `Obamacare` do not
+the full utterance is retained as the question. Words such as `preObama` do not
 trigger it. Saying only `Obama` still opens the existing 12-second follow-up window.
 
 In server text channels, select the bot in Discord's @mention picker anywhere in

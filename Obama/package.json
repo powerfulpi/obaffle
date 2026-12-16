@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "A wake-word Discord voice and text conversation bot using OpenAI or Gemini with Cartesia TTS.",
+  "description": "A wake-word Discord voice and text conversation bot using OpenAI or Gemini with Cartesia or local Piper TTS.",
   "engines": {
     "node": ">=22.12.0"
   },

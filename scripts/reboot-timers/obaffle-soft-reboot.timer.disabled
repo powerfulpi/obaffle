@@ -1,0 +1,10 @@
+[Unit]
+Description=Schedule the Obaffle userspace reboot Monday through Saturday
+
+[Timer]
+OnCalendar=Mon..Sat *-*-* 07:00:00 UTC
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

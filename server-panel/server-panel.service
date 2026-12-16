@@ -1,0 +1,19 @@
+[Unit]
+Description=Obaffle server room dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/aidensmith/obaffle/server-panel
+ExecStart=/home/aidensmith/obaffle/server-panel/.venv/bin/python /home/aidensmith/obaffle/server-panel/app.py
+Environment=PANEL_PUBLIC_URL=https://panel.shantry.com
+Environment=PANEL_PORT=3010
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shantry Status</title>
+<style>
+:root {
+  color-scheme: dark;
+  font: 15px/1.5 system-ui, sans-serif;
+  background: #15161b;
+  color: #f1f1f5;
+}
+body { margin: 0 }
+main { width: min(47rem, calc(100% - 2rem)); margin: 0 auto 4rem }
+.brand { padding: 1.15rem 0; border-bottom: 1px solid #30313a; font-weight: 700 }
+.overview { text-align: center; margin: clamp(2.5rem, 8vw, 5rem) 0 2.5rem }
+.overview h1 { margin: .85rem 0 .3rem; font-size: clamp(1.55rem, 5vw, 2.2rem); letter-spacing: -.035em }
+.overview p, .note { margin: .15rem 0; color: #b1b2bf; font-size: .87rem }
+.indicator {
+  display: inline-grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: #23242d;
+  color: #b1b2bf;
+  font-size: 1.35rem;
+}
+.groups { border: 1px solid #353641; border-radius: .8rem; background: #1e1f27; overflow: hidden }
+details + details { border-top: 1px solid #353641 }
+summary {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  cursor: pointer;
+  padding: 1rem clamp(.8rem, 3vw, 1.35rem);
+  font-weight: 650;
+}
+summary::-webkit-details-marker { display: none }
+summary:hover { background: #262731 }
+summary::after { content: ""; width: .45rem; height: .45rem; border: solid #a6a7b5; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg) }
+details[open] summary::after { transform: rotate(45deg) }
+.badge {
+  margin-left: auto;
+  border: 1px solid #41424d;
+  border-radius: 1rem;
+  padding: .1rem .6rem;
+  font-size: .77rem;
+  font-weight: 550;
+}
+ul { list-style: none; margin: 0; padding: 0 clamp(.8rem, 3vw, 1.35rem) }
+li { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; padding: .85rem 0; border-top: 1px solid #343540 }
+a { color: inherit; text-decoration-color: #797b8b; text-underline-offset: .22em }
+a:focus-visible, summary:focus-visible { outline: 2px solid #a7a4ff; outline-offset: -2px }
+.state { white-space: nowrap; font-size: .82rem }
+.state::before { content: ""; display: inline-block; width: .45rem; height: .45rem; border-radius: 50%; margin-right: .38rem; background: currentColor; vertical-align: .08em }
+.up { color: #78d8a7 }
+.down { color: #ffc18c }
+.note { padding: 0 clamp(.8rem, 3vw, 1.35rem) .9rem }
+</style>
+<main>
+  <div class="brand">Shantry CO</div>
+  <header class="overview">
+    <span class="indicator" id="indicator" aria-hidden="true">·</span>
+    <h1 id="headline" role="status">Checking services…</h1>
+    <p id="updated"></p>
+  </header>
+  <div class="groups">
+    <details open>
+      <summary>Websites <span class="badge" id="Websites-summary">Checking</span></summary>
+      <ul id="Websites" aria-label="Website status"></ul>
+    </details>
+    <details open>
+      <summary>Minecraft <span class="badge" id="Minecraft-summary">Checking</span></summary>
+      <ul id="Minecraft" aria-label="Minecraft server status"></ul>
+    </details>
+  </div>
+</main>
+<script>
+const updated = document.getElementById('updated');
+const headline = document.getElementById('headline');
+const indicator = document.getElementById('indicator');
+async function refresh() {
+  try {
+    const response = await fetch('/api/status');
+    if (!response.ok) throw new Error('Status request failed');
+    const {checkedAt, services} = await response.json();
+    if (!checkedAt) return;
+
+    for (const group of ['Websites', 'Minecraft']) {
+      const entries = services.filter(service => service.group === group);
+      const unavailable = entries.filter(service => !service.available).length;
+      const badge = document.getElementById(group + '-summary');
+      badge.textContent = unavailable ? unavailable + ' unavailable' : 'Operational';
+      badge.className = unavailable ? 'badge down' : 'badge up';
+
+      const rows = entries.map(service => {
+        const row = document.createElement('li');
+        const label = document.createElement(service.url ? 'a' : 'span');
+        label.textContent = service.name;
+        if (service.url) label.href = service.url;
+        const state = document.createElement('span');
+        state.className = service.available ? 'state up' : 'state down';
+        state.textContent = service.available ? 'Operational' : 'Unavailable';
+        row.append(label, state);
+        return row;
+      });
+      document.getElementById(group).replaceChildren(...rows);
+    }
+
+    const operational = services.every(service => service.available);
+    const message = operational ? 'All systems operational' : 'Some services are unavailable';
+    if (headline.textContent !== message) headline.textContent = message;
+    indicator.className = operational ? 'indicator up' : 'indicator down';
+    indicator.textContent = operational ? '✓' : '!';
+    updated.textContent = 'Last checked ' + new Date(checkedAt).toLocaleString();
+  } catch {
+    headline.textContent = 'Status temporarily unavailable';
+    indicator.className = 'indicator';
+    indicator.textContent = '·';
+    updated.textContent = 'Could not refresh status. Retrying shortly.';
+  }
+}
+refresh();
+setInterval(refresh, 15000);
+</script>
+</html>

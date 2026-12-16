@@ -11,15 +11,19 @@ import subprocess
 import sys
 import tempfile
 import threading
+import wave
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+import burn_audio_cd as audio
+import audio_tools
 from backup import BackupCancelled, backup_disc, destination_from_input
 from media import MediaReport, inspect_media, parse_scan, scan_command
 
 
-APP_NAME = "DISC MASTER 2000"
+APP_NAME = "CD Wizard 69"
 COMMON_LIBRARY = Path("/home/aidensmith/obaffle/dropbox-site/data/library")
+JELLYFIN_IMPORTER = Path(__file__).resolve().parents[1] / "jellyfin" / "import_disc.py"
 SPINNER = "|/-\\"
 
 
@@ -37,7 +41,15 @@ class BrowserEntry:
 
 
 def browser_entries(directory: Path, show_hidden: bool) -> list[BrowserEntry]:
-    entries = [BrowserEntry(path, path.name) for path in directory.iterdir() if show_hidden or not path.name.startswith(".")]
+    entries = []
+    for path in directory.iterdir():
+        # The upload library wraps each named symlink in a storage-ID folder.
+        if directory == COMMON_LIBRARY and path.is_dir() and not path.is_symlink():
+            children = list(path.iterdir())
+            if len(children) == 1 and children[0].is_symlink() and children[0].is_file():
+                path = children[0]
+        if show_hidden or not path.name.startswith("."):
+            entries.append(BrowserEntry(path, path.name))
     entries.sort(key=lambda entry: (not entry.path.is_dir(), entry.label.casefold()))
     if COMMON_LIBRARY.is_dir() and directory != COMMON_LIBRARY:
         entries.insert(0, BrowserEntry(COMMON_LIBRARY, "LIBRARY  /  dropbox-site/data/library", True))
@@ -79,12 +91,13 @@ def xorriso_env(xorriso: str) -> dict[str, str]:
 
 
 def validate_item(path: Path, items: list[Item]) -> Item:
-    source = path.expanduser().resolve(strict=True)
+    path = path.expanduser()
+    source = path.resolve(strict=True)
     if not (source.is_file() or source.is_dir()):
         raise ValueError("Choose a regular file or folder.")
     if not os.access(source, os.R_OK):
         raise ValueError("You cannot read that path.")
-    name = source.name
+    name = path.name if path.is_symlink() else source.name
     if not name or name in {".", ".."}:
         raise ValueError("That path has no usable disc name.")
     if any(item.source == source for item in items):
@@ -204,7 +217,7 @@ class App:
             return
         s.bkgd(" ", curses.color_pair(1))
         s.erase()
-        self.put(0, 0, self.title("DATA DECK / 01", w), w, curses.color_pair(4) | curses.A_BOLD)
+        self.put(0, 0, self.title("DISC DECK / 01", w), w, curses.color_pair(4) | curses.A_BOLD)
         self.put(1, 1, f"PATH > {self.cwd}", w - 2, curses.color_pair(3))
         split = max(30, w * 3 // 5)
         s.vline(3, split, curses.ACS_VLINE, h - 7)
@@ -228,12 +241,17 @@ class App:
             index = self.queue_scroll + row
             if index < len(self.items):
                 item = self.items[index]
-                symbol = "[DIR] " if item.source.is_dir() else "      "
+                symbol = f"{index + 1:02}. " + ("[DIR] " if item.source.is_dir() else "")
                 selected = self.focus == 1 and index == self.queue_index
                 self.put(3 + row, split + 2, (symbol + item.name).ljust(w - split - 4), w - split - 4, curses.A_REVERSE if selected else 0)
-        self.put(h - 4, 1, f"WRITE BUFFER / {human_size(self.estimated_size)}   ::   ISO overhead extra", w - 2, curses.color_pair(3))
-        self.put(h - 3, 1, "ARROWS Move   ENTER Open   SPACE Add   BACKSPACE Up   P Path   D Remove", w - 2)
-        self.put(h - 2, 1, "I Inspect   K Backup   B Burn   E Eject   T Close tray   H Hidden   R Refresh   TAB Pane   Q Quit", w - 2)
+        summary = f"Files: {human_size(self.estimated_size)}  B Data  A Audio  L Listen  V Verify"
+        self.put(h - 4, 1, summary, w - 2, curses.color_pair(3) | curses.A_BOLD)
+        if self.focus:
+            keys = "Tab Browser  Up/Down Select  [ Move up  ] Move down  D Del"
+        else:
+            keys = "Enter Open  Space Add  Backspace Up  P Path  Tab Reorder"
+        self.put(h - 3, 1, keys, w - 2)
+        self.put(h - 2, 1, "J Jellyfin  I Inspect  K ISO  E Eject  T Tray  Q Quit  H Hidden  R Refresh", w - 2)
         self.put(h - 1, 0, (" " + self.message).ljust(max(0, w - 12)), w - 11, curses.color_pair(4))
         self.put(h - 1, max(1, w - 11), f"[SYS {self.pulse()}]", 10, curses.color_pair(4) | curses.A_BOLD)
         s.refresh()
@@ -282,12 +300,17 @@ class App:
         while True:
             self.draw()
             h, w = self.screen.getmaxyx()
+            if h < 14 or w < 62:
+                return None
             box = curses.newwin(min(h - 2, len(drives) + 5), min(w - 4, 72), 2, 2)
             box.bkgd(" ", curses.color_pair(1))
             box.box()
+            box.keypad(True)
             box.addnstr(1, 2, f"{title}  (Enter select, Esc cancel)", box.getmaxyx()[1] - 4, curses.color_pair(3))
-            for i, (device, model) in enumerate(drives[: box.getmaxyx()[0] - 4]):
-                box.addnstr(3 + i, 2, f"{device}  {model}", box.getmaxyx()[1] - 4, curses.A_REVERSE if i == index else 0)
+            visible = box.getmaxyx()[0] - 4
+            offset = max(0, index - visible + 1)
+            for i, (device, model) in enumerate(drives[offset : offset + visible]):
+                box.addnstr(3 + i, 2, f"{device}  {model}", box.getmaxyx()[1] - 4, curses.A_REVERSE if offset + i == index else 0)
             box.refresh()
             box.timeout(140)
             key = box.getch()
@@ -300,7 +323,10 @@ class App:
             elif key in (27, ord("q")):
                 return None
 
-    def run_process(self, command: list[str], title: str, allow_cancel: bool = False) -> bool:
+    def run_process(
+        self, command: list[str], title: str, allow_cancel: bool = False, *,
+        env: dict[str, str] | None = None, cwd: Path | None = None,
+    ) -> bool:
         lines: queue.Queue[str | None] = queue.Queue()
         result = {"code": None}
         active: list[subprocess.Popen] = []
@@ -308,7 +334,7 @@ class App:
 
         def worker() -> None:
             try:
-                process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1, env=xorriso_env(command[0]))
+                process = subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1, env=env if env is not None else xorriso_env(command[0]))
                 active.append(process)
                 assert process.stdout is not None
                 for line in process.stdout:
@@ -344,7 +370,7 @@ class App:
                 self.put(0, 0, self.title(title, w), w, curses.color_pair(4))
                 for i, line in enumerate(log[-max(0, h - 3):]):
                     self.put(i + 1, 1, line, w - 2)
-                footer = " Esc: cancel scan " if allow_cancel else " Working" + "." * ((self.frame // 4) % 4) + " keep this terminal open "
+                footer = " Esc: stop " if allow_cancel else " Working" + "." * ((self.frame // 4) % 4) + " keep this terminal open "
                 self.put(h - 1, 0, footer.ljust(w), w, curses.color_pair(4))
                 self.screen.refresh()
                 key = self.screen.getch()
@@ -530,6 +556,157 @@ class App:
             if key == curses.KEY_DOWN:
                 offset = min(max(0, len(log) - h + 3), offset + 1)
 
+    def jellyfin(self) -> None:
+        if not JELLYFIN_IMPORTER.is_file():
+            self.message = "Jellyfin disc importer is missing from this checkout."
+            return
+        modes = {ord("1"): "dvd", ord("2"): "files", ord("3"): "video"}
+        while True:
+            self.screen.erase()
+            h, w = self.screen.getmaxyx()
+            if h < 14 or w < 62:
+                return
+            self.put(0, 0, self.title("JELLYFIN IMPORT", w), w, curses.color_pair(4))
+            self.put(2, 2, "Destination: Jellyfin Movies library", w - 4)
+            self.put(4, 2, "1  DVD first title (FFmpeg)", w - 4)
+            self.put(5, 2, "2  Copy files and folders from a data disc", w - 4)
+            self.put(6, 2, "3  DVD or Blu-ray, all titles (MakeMKV required)", w - 4)
+            self.put(h - 2, 2, "Choose 1-3   Esc: back", w - 4, curses.color_pair(3))
+            self.screen.refresh()
+            key = self.screen.getch()
+            if key in (27, ord("q"), ord("Q")):
+                return
+            if key in modes:
+                break
+        device = self.select_drive("CHOOSE SOURCE DISC")
+        if not device:
+            return
+        name = self.prompt("Jellyfin folder name (blank uses disc label)")
+        if name is None:
+            return
+        command = [sys.executable, str(JELLYFIN_IMPORTER), "--device", device, "--mode", modes[key]]
+        if name:
+            command.extend(["--name", name])
+        tool = xorriso_path()
+        if tool:
+            command.extend(["--xorriso", tool])
+        if self.run_process(command, "JELLYFIN IMPORT", env=xorriso_env(tool) if tool else None):
+            self.message = "Disc imported. Jellyfin will scan the Movies library."
+
+    def preview_audio(self, work, starts, track, label=None):
+        raw = self.prompt(f"Track {label or track} / Start M:SS (Enter for 0:00)")
+        if raw is None:
+            return
+        seconds = audio_tools.timestamp(raw)
+        output = self.prompt("Enter to play, or type a new WAV path to save")
+        if output is None:
+            return
+        path = self.cwd / Path(output).expanduser() if output else work / "preview.wav"
+        if not output:
+            path.unlink(missing_ok=True)
+        audio_tools.preview(work / "disc.wav", starts, track, seconds, path)
+        if output:
+            self.message = f"Saved preview: {path}"
+        else:
+            if self.run_process(audio_tools.play_command(path), "PREVIEW / ESC STOP", allow_cancel=True):
+                self.message = "Preview finished."
+
+    def verify_audio(self, device, work, starts, finalized):
+        def read(command):
+            return self.run_process(command, "READING AUDIO CD", allow_cancel=True)
+
+        prefix = "CD finalized. " if finalized else ""
+        self.message = prefix + "Checking audio CD track list..."
+        self.draw()
+        try:
+            result = audio_tools.verify(device, work, starts, read)
+        except (OSError, ValueError, wave.Error) as exc:
+            result = f"Not verified: {exc}"
+        self.message = prefix + result
+        self.show_log(([prefix] if prefix else []) + [result], "AUDIO VERIFICATION")
+
+    def burn_audio(self, mode="burn") -> None:
+        sources = [item.source for item in self.items]
+        names = [item.name for item in self.items]
+        if mode == "preview" and sources:
+            sources = [sources[self.queue_index]]
+            names = [names[self.queue_index]]
+        if not 1 <= len(sources) <= 99:
+            self.message = "Audio CD needs 1 to 99 tracks."
+            return
+        for index, source in enumerate(sources, 1):
+            if not source.is_file():
+                self.message = f"Track {index}: select an existing audio file."
+                return
+        wodim = audio.wodim_path()
+        if (mode == "burn" and not wodim) or not shutil.which("ffmpeg"):
+            self.message = "Install FFmpeg for audio and wodim for burning."
+            return
+        if mode != "preview":
+            device = self.select_drive("AUDIO CD / BLANK CD-R" if mode == "burn" else "VERIFY AUDIO CD")
+            if not device:
+                return
+        speed = None
+        if mode == "burn":
+            options = "/".join(map(str, audio_tools.SPEEDS))
+            while True:
+                value = self.prompt(f"Speed {options}x / Enter auto")
+                if value is None:
+                    return
+                if not value:
+                    break
+                if value in map(str, audio_tools.SPEEDS):
+                    speed = int(value)
+                    break
+
+        def progress(index: int, source: Path) -> None:
+            self.message = f"Checking peaks {index}/{len(sources)}: {names[index - 1]}"
+            self.draw()
+
+        try:
+            capacity = None
+            if mode == "burn":
+                self.message = f"Checking CD-R in {device}..."
+                self.draw()
+                capacity = audio.blank_disc_capacity(wodim, device)
+            with tempfile.TemporaryDirectory(prefix="audio-cd-") as directory:
+                work = Path(directory)
+                sectors, duration, corrections, starts = audio.prepare_tracks(sources, work, capacity, progress, names=names)
+                if corrections:
+                    self.show_log(corrections, "PEAK PROTECTION APPLIED")
+                    self.message = f"Peak protection applied to {len(corrections)} of {len(sources)} tracks."
+                else:
+                    self.message = "Peak check: no correction needed."
+                if mode == "verify":
+                    self.verify_audio(device, work, starts, False)
+                    return
+                if mode == "preview":
+                    self.draw()
+                    self.preview_audio(work, starts, 1, self.queue_index + 1)
+                    return
+                rate = f"{speed}x" if speed else "auto"
+                while True:
+                    self.draw()
+                    answer = self.prompt(f"{device} {len(sources)} tr {duration} {rate} P preview / Type BURN")
+                    if answer not in ("p", "P"):
+                        break
+                    track = self.prompt(f"Preview track 1-{len(sources)}")
+                    if track and track.isascii() and track.isdecimal() and len(track) <= 2:
+                        try:
+                            self.preview_audio(work, starts, int(track))
+                        except (OSError, ValueError) as exc:
+                            self.message = str(exc)
+                if answer != "BURN":
+                    self.message = "Audio burn cancelled."
+                    return
+                command = audio.burn_command(wodim, device, sectors, speed)
+                if self.run_process(command, "BURNING AUDIO CD", cwd=work):
+                    self.verify_audio(device, work, starts, True)
+        except (EOFError, OSError, ValueError, subprocess.CalledProcessError, wave.Error) as exc:
+            detail = (getattr(exc, "stderr", None) or str(exc)).strip() or "Invalid audio file."
+            self.message = "Audio CD: " + detail.splitlines()[0]
+            self.show_log(detail.splitlines(), "AUDIO CD")
+
     def burn(self) -> None:
         if not self.items:
             self.message = "Add files or folders first."
@@ -564,7 +741,7 @@ class App:
             self.message = "Burn cancelled."
             return
         label = "BACKUP_" + datetime.now().strftime("%y%m%d")
-        with tempfile.TemporaryDirectory(prefix="disc-master-") as temp:
+        with tempfile.TemporaryDirectory(prefix="cd-wizard-") as temp:
             iso = Path(temp) / "disc.iso"
             if not self.run_process(iso_command(tool, iso, self.items, label), "BUILDING ISO"):
                 return
@@ -633,6 +810,13 @@ class App:
                 if raw:
                     path = Path(raw).expanduser()
                     self.add(path if path.is_absolute() else self.cwd / path)
+            elif self.focus == 1 and key in (ord("["), ord("]")):
+                target = self.queue_index + (-1 if key == ord("[") else 1)
+                if 0 <= target < len(self.items):
+                    item = self.items.pop(self.queue_index)
+                    self.items.insert(target, item)
+                    self.queue_index = target
+                    self.message = f"Moved to {target + 1}: {item.name}"
             elif key in (ord("d"), ord("D")) and self.focus == 1 and self.items:
                 removed = self.items.pop(self.queue_index)
                 self.estimated_size = estimate_size(self.items)
@@ -643,12 +827,20 @@ class App:
                 self.refresh()
             elif key in (ord("r"), ord("R")):
                 self.refresh()
+            elif key in (ord("l"), ord("L")):
+                self.burn_audio("preview")
+            elif key in (ord("v"), ord("V")):
+                self.burn_audio("verify")
+            elif key in (ord("a"), ord("A")):
+                self.burn_audio()
             elif key in (ord("b"), ord("B")):
                 self.burn()
             elif key in (ord("i"), ord("I")):
                 self.inspect()
             elif key in (ord("k"), ord("K")):
                 self.backup()
+            elif key == ord("J"):
+                self.jellyfin()
             elif key in (ord("e"), ord("E")):
                 self.eject()
             elif key in (ord("t"), ord("T")):
@@ -699,13 +891,24 @@ def main() -> int:
         if sys.argv[1:] != ["--check"]:
             print("Usage: disc_burner.py [--check]", file=sys.stderr)
             return 2
-        print(f"xorriso: {xorriso_path() or 'missing (sudo apt install xorriso)'}")
+        tool = xorriso_path()
+        print(f"{APP_NAME}\nxorriso: {tool or 'missing (sudo apt install xorriso)'}")
+        working_tool = False
+        if tool:
+            try:
+                working_tool = subprocess.run(
+                    [tool, "-version"], env=xorriso_env(tool), capture_output=True, timeout=10,
+                ).returncode == 0
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            if not working_tool:
+                print("xorriso could not start. Check its installation and shared libraries.")
         drives = optical_drives()
         for device, model in drives:
-            print(f"writer: {device}  {model}")
+            print(f"optical drive: {device}  {model}")
         if not drives:
-            print("writer: none found")
-        return 0 if xorriso_path() and drives else 1
+            print("optical drive: none found")
+        return 0 if working_tool and drives else 1
     try:
         curses.wrapper(lambda screen: App(screen).main())
         return 0

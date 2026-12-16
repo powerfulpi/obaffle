@@ -67,6 +67,24 @@ class DiscBurnerTests(unittest.TestCase):
         self.assertFalse(parse_scan("Media region : 20 , 5 , 0 untested\n", 0)[0])
         self.assertFalse(parse_scan(good, 5)[0])
 
+    def test_library_shows_named_link_and_keeps_resolved_source(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            storage = root / "123abc"
+            storage.write_bytes(b"audio")
+            library = root / "library"
+            folder = library / "random-id"
+            folder.mkdir(parents=True)
+            link = folder / "Song Name.mp3"
+            link.symlink_to(storage)
+            with patch.object(app, "COMMON_LIBRARY", library):
+                self.assertEqual(app.browser_entries(library, False), [app.BrowserEntry(link, link.name)])
+            item = app.validate_item(link, [])
+            self.assertEqual(item, app.Item(storage, link.name))
+            with self.assertRaisesRegex(ValueError, "already in"):
+                app.validate_item(storage, [item])
+            self.assertIn("/Song Name.mp3", app.iso_command("xorriso", root / "test.iso", [item], "TEST"))
+
     def test_duplicate_disc_name_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

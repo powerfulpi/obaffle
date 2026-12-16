@@ -1,0 +1,7 @@
+[Unit]
+Description=Reboot the Obaffle host
+
+[Service]
+Type=oneshot
+Environment=SYSTEMCTL_SKIP_AUTO_SOFT_REBOOT=1 SYSTEMCTL_SKIP_AUTO_KEXEC=1
+ExecStart=/usr/bin/systemctl --no-block reboot

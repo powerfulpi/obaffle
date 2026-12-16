@@ -66,6 +66,7 @@ export class SettingsStore {
       this.data = parsed as PersistedSettings;
       for (const settings of Object.values(this.data.guilds)) {
         Object.assign(settings, normalizeSpeechOptions(settings));
+        settings.speechEngine = settings.speechEngine === "piper" ? "piper" : "cartesia";
         settings.shortcutsEnabled = settings.shortcutsEnabled === true;
         settings.conversationChannels = sanitizeConversationChannels(settings.conversationChannels);
       }
@@ -80,6 +81,7 @@ export class SettingsStore {
     const existing = this.data.guilds[guildId];
     if (existing) {
       Object.assign(existing, normalizeSpeechOptions(existing));
+      existing.speechEngine = existing.speechEngine === "piper" ? "piper" : "cartesia";
       existing.shortcutsEnabled = existing.shortcutsEnabled === true;
       existing.conversationChannels = sanitizeConversationChannels(existing.conversationChannels);
       existing.voices.original = this.originalVoiceId;
@@ -90,6 +92,7 @@ export class SettingsStore {
     }
 
     const created: GuildSettings = {
+      speechEngine: "cartesia",
       speechMode: "current",
       speechEmotion: null,
       selectedVoice: "original",
