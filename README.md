@@ -1,8 +1,8 @@
 # the great texts of obaffle theory conceived in the 6th year of the 2nd decade of the 21st century
 
-Obaffle is a collection of programs for one home server. It is one Git repository, but its directories are mostly independent applications. Two Discord bots can be run together through a local control center; a radio station reuses one bot's AI and speech code; a file gallery provides a local library that a disc burner can browse. A YouTube downloader, VPN installer, and status display round out the system.
+Obaffle is a collection of mostly independent programs for one Linux home server. It includes two Discord bots, a radio station, file sharing and optical disc tools, web apps for games and invitations, and a dashboard for managing Minecraft servers and monitoring services.
 
-This is the system-level guide. Each application's own README contains detailed setup and command instructions. Paths and service units in this repository are written for the current Linux host; change them when deploying elsewhere. No single command installs or starts every component.
+The component guides cover setup and commands in more detail. Install and start the components you need individually, and adjust host-specific paths in the service units for other deployments.
 
 ## Contents
 
@@ -16,11 +16,12 @@ This is the system-level guide. Each application's own README contains detailed 
 8. [Drop Zone: the file gallery](#drop-zone-the-file-gallery)
 9. [CD Wizard 69: the optical disc tool](#cd-wizard-69-the-optical-disc-tool)
 10. [Jellyfin disc library](#jellyfin-disc-library)
-10. [The home VPN installer](#the-home-vpn-installer)
-11. [The status display](#the-status-display)
-12. [Gather Round Trivia](#gather-round-trivia)
-13. [Process watcher](#process-watcher)
-14. [Running, data, and maintenance](#running-data-and-maintenance)
+11. [The home VPN installer](#the-home-vpn-installer)
+12. [Status displays and launch pages](#status-displays-and-launch-pages)
+13. [Games and invitations](#games-and-invitations)
+14. [Server panel and process watcher](#server-panel-and-process-watcher)
+15. [Host maintenance](#host-maintenance)
+16. [Running, data, and maintenance](#running-data-and-maintenance)
 
 ## The map
 
@@ -33,12 +34,16 @@ This is the system-level guide. Each application's own README contains detailed 
 | [`youtube-downloader/`](youtube-downloader/README.md) | Web UI for MP3 and MP4 downloads | `python3 app.py` | `127.0.0.1:8765` |
 | [`dropbox-site/`](dropbox-site/README.md) | Private upload gallery and share links | Gunicorn serving `app:app` | `127.0.0.1:3005` |
 | [`rsvp/`](rsvp/README.md) | Simple RSVP invitations and acceptances | `python3 rsvp/app.py` | `127.0.0.1:3007` |
+| [`chess/`](chess/README.md) | Castle Chess multiplayer games, match history, and Elo ratings | `cd chess && node server.mjs` | `127.0.0.1:3008` |
 | [`disc-burner/`](disc-burner/README.md) | CD Wizard 69 for inspecting, burning, backing up, and importing discs | `python3 disc-burner/disc_burner.py` | Terminal and optical drive |
 | [`jellyfin/`](jellyfin/README.md) | Jellyfin server and inserted video disc importer | `docker compose -f jellyfin/compose.yaml up -d` | Port 8096 and optical drive |
 | [`vpn-setup/`](vpn-setup/README.md) | Installs an OpenVPN TCP server and Mac client profile | `sudo bash vpn-setup/install-openvpn-home.sh` | TCP 443 by default |
 | [`scripts/`](scripts/status-report.py) | Reads local service and host status | `python3 scripts/status-report.py` | Terminal |
 | [`scripts/process-watch.py`](scripts/PROCESS_WATCH.md) | Alerts a phone when selected services or processes go down or recover | `process-watch.service` | ntfy phone app |
 | [`server-panel/`](server-panel/README.md) | Minecraft controls, ATM10 update review, full backups, process watches, and Web Push | `server-panel.service` | `https://panel.shantry.com` via loopback port 3010 |
+| [`status-page/`](status-page/app.py) | Shantry website and Minecraft availability | `python3 status-page/app.py` | `127.0.0.1:3011` |
+| [`minecraft-landing/`](minecraft-landing/dist/index.html) | Static Minecraft Java Edition landing page | `shantry-minecraft-landing.service` | `127.0.0.1:3012` |
+| [`home-launcher/`](home-launcher/dist/index.html) | Static launch page for home services | Serve `home-launcher/dist/` with a static web server | Home network |
 | [`trivia/`](trivia/README.md) | Live host-and-phone trivia game with preset and Gemini questions | `trivia.service` or `npm start` from `trivia/` | `127.0.0.1:3006` by default |
 
 The top-level `radio-education-import.service` and `.timer` are systemd user units for the Education music pool. Other service units live beside the programs they launch. The top-level `gitignore` is a support file, not an executable.
@@ -47,16 +52,19 @@ The top-level `radio-education-import.service` and `.timer` are systemd user uni
 
 | Component | Runtime and external tools | Accounts or services |
 | --- | --- | --- |
-| Obama | Node.js 22.12+, npm; dependencies in `Obama/package.json` | Discord, configured OpenAI or Gemini, Cartesia by default or local Piper for Discord speech; Twilio and a public HTTPS/WebSocket route for phone |
+| Obama | Node.js 22.12+, npm. Local Discord speech uses Piper, a voice model, and FFmpeg | Discord, configured OpenAI or Gemini, and a Cartesia API key. Phone hosting also needs Twilio and a public HTTPS/WebSocket route |
 | Waffle | Python 3.11+, FFmpeg, yt-dlp, Deno 2.3+ or Node 22+ | Discord and YouTube access |
 | Control center | Obama's Node installation and Waffle's Python environment | The two configured Discord bots |
 | Radio | Python 3, FFmpeg/ffprobe; Node and built Obama output for AI host; yt-dlp for imports | AI and Cartesia for host segments; public playlist metadata for imports |
 | TubeDrop | Python 3.10+, yt-dlp, FFmpeg | YouTube access |
 | Drop Zone | Python, Flask, Gunicorn; FFmpeg for large GIF previews | None for local use |
-| CD Wizard 69 | Python 3, `xorriso`, Linux optical drive access | None |
+| CD Wizard 69 | Python 3 and Linux optical drive access. Data discs use `xorriso`. Audio burning uses FFmpeg and `wodim`. Audio read-back uses FFmpeg with libcdio and FFprobe | None |
+| Jellyfin | Docker Compose. Disc import requires Python 3, optical drive access, and MakeMKV or FFmpeg depending on import mode | Jellyfin account created during local setup |
 | VPN installer | Ubuntu, root access, OpenVPN, OpenSSL, iptables/ip6tables | Router port forwarding for outside access |
 | Gather Round Trivia | Node.js 22+, no package dependencies | Optional Gemini API key for AI questions |
-| RSVP | Python 3, standard library only | None |
+| RSVP | Python 3, standard library only | Optional SMTP credentials for guest reminders |
+| Castle Chess | Node.js with `node:sqlite` and npm | Accounts created in the app |
+| Server panel | Python 3.11+, systemd, and packages in `server-panel/requirements.txt`. Minecraft adapters use Java 21 or tmux as described in the panel guide | HTTPS for Web Push; optional ntfy and CurseForge integrations |
 
 Obama and Waffle have separate dependency environments and separate Discord tokens. The component READMEs are the best place for installation details and version-specific troubleshooting.
 
@@ -70,6 +78,7 @@ flowchart LR
     Control --> Waffle
     Obama --> AI[OpenAI or Gemini]
     Obama --> Cartesia[Cartesia speech]
+    Obama --> Piper[Local Piper for Discord speech]
     Phone[Twilio phone call] --> PhoneHost[Obama phone process]
     PhoneHost --> AI
     PhoneHost --> Cartesia
@@ -84,9 +93,11 @@ flowchart LR
     RadioMusic --> Radio
     Uploads[Drop Zone uploads] --> Library[dropbox-site/data/library]
     Library --> Burner[CD Wizard 69]
+    Burner --> Jellyfin[Jellyfin Movies library]
     Status[Status display] --> Control
     Status --> Radio
     Status --> Services[systemd and host metrics]
+    Status --> Inventory[Server panel database]
 ```
 
 These arrows show actual code or file dependencies, not a unified installer. Waffle and TubeDrop both use yt-dlp, but neither hands its queue or downloads to the other. The radio importers maintain their own music library. The VPN server offers a way to reach the home network; the web apps do not depend on it. Public web access, where configured, comes through Cloudflare Tunnel routes to local services.
@@ -97,11 +108,11 @@ These arrows show actual code or file dependencies, not a unified installer. Waf
 - `radio/host.mjs` loads compiled modules from `Obama/dist/src/` and reads `Obama/.env`. Build Obama before using AI host segments. The radio server calls the host as a separate Node process.
 - `radio-import.service` and `radio-education-import.service` use `Waffle/.venv/bin/python` for the radio import scripts. They share a Python environment, not Waffle's Discord player or queue.
 - `disc-burner/disc_burner.py` offers a shortcut to `dropbox-site/data/library`. Drop Zone creates local paths there for uploaded originals. Moving or renaming a file can change that path, so select files after organizing them.
-- `scripts/status-report.py` reads the control center's `/api/state`, Obama's dashboard `/api/stats`, the radio's `/status`, systemd service state, and host metrics. It observes services; it does not start them.
+- `scripts/status-report.py` reads the control center's `/api/state`, Obama's dashboard `/api/stats`, the radio's `/status`, systemd service state, and host metrics. Its login view also reads the server panel's Minecraft inventory in read-only mode.
 
 ## Obama: the conversation bot
 
-[`Obama/README.md`](Obama/README.md) is the detailed operator and command guide. Obama is a TypeScript Discord bot with text replies, voice conversation, image generation and understanding, optional ambient channel conversation, direct messages, a local dashboard, and a separate incoming-phone process. The ordinary Discord bot needs a Discord token, one configured chat provider, one configured speech-to-text provider, and Cartesia for speech. Chat and transcription providers can be OpenAI or Gemini independently; image generation has its own provider choice.
+[`Obama/README.md`](Obama/README.md) is the detailed operator and command guide. Obama is a TypeScript Discord bot with text replies, voice conversation, image generation and understanding, optional ambient channel conversation, direct messages, a local dashboard, and a separate incoming-phone process. Startup requires a Discord token, one configured chat provider, one configured speech-to-text provider, and a Cartesia API key. Discord servers can select Cartesia or [local Piper](Obama/README.md#local-piper-speech-on-this-host) for replies and `ObamaSpeak`. Chat and transcription providers can be OpenAI or Gemini independently, and image generation has its own provider choice.
 
 ### Discord text flow
 
@@ -115,7 +126,7 @@ These arrows show actual code or file dependencies, not a unified installer. Waf
 | `src/commands.ts` | Parse text commands, shortcuts, bot mentions, wake phrases, and voice stop requests |
 | `src/bot.ts` | Discord events, command permissions and replies, provider calls and voice coordination |
 | `src/providers/` | OpenAI and Gemini chat and transcription adapters; provider selection |
-| `src/cartesia.ts`, `src/audio.ts`, `src/speech-options.ts` | Speech synthesis, PCM/WAV conversion, speech model and emotion settings |
+| `src/cartesia.ts`, `src/piper.ts`, `src/audio.ts`, `src/speech-options.ts` | Cloud and local speech synthesis, PCM/WAV conversion, speech model and emotion settings |
 | `src/voice-manager.ts`, `src/live-captions.ts` | Discord voice connections, utterance capture and playback, optional caption messages |
 | `src/conversation-mode.ts`, `src/conversation-service.ts`, `src/memory.ts` | Ambient chat selection, reply construction, bounded in-memory context |
 | `src/image-understanding.ts`, `src/link-context.ts` | Attachment validation and bounded public-page/image reading |
@@ -205,15 +216,17 @@ The default output is `~/Downloads/YouTube`, grouped by playlist title; `YTDL_OU
 
 The browser's **Copy internal file location** produces a server-local path under `data/library/`; this is the integration point for CD Wizard 69. Back up the entire `data/` directory to preserve both file bytes and link identity. The included `drop-zone.service` starts Gunicorn with the private `.env` file.
 
-## Jellyfin disc library
-
-Press uppercase `J` in CD Wizard 69 to import a video DVD or copy files from a data disc into Jellyfin's Movies library. [Jellyfin setup and optional automatic imports](jellyfin/README.md)
-
 ## CD Wizard 69: the optical disc tool
 
 [`disc-burner/README.md`](disc-burner/README.md) lists the keyboard controls. `disc_burner.py` is a curses interface for Linux optical drives. It discovers `/dev/sr*` devices, browses files and folders, builds a burn list, invokes `xorriso` to create a temporary ISO, checks reported capacity, inspects the disc again, and burns after an explicit confirmation. Written rewritable media requires an `ERASE` confirmation; write-once or read-only media is blocked. The app can inspect a data disc, perform a full read-only surface scan, eject or close the tray, and back up a readable data disc to an ISO.
 
-`media.py` parses `xorriso` media and catalogue reports. `backup.py` reads a disc, checks for read errors, verifies that the resulting ISO's file list matches the disc, and publishes a finished backup without overwriting an existing file. Failed or cancelled backups are removed. Audio CDs and bootable-disc creation are outside this tool's scope. The file browser includes a shortcut to Drop Zone's `data/library/`; the tool still works with other readable filesystem paths. Run `python3 disc-burner/disc_burner.py --check` to check dependencies before opening the interface. `test_disc_burner.py` covers the non-interactive media and backup logic.
+`media.py` parses `xorriso` reports. `backup.py` checks for read errors and verifies the resulting ISO catalogue before publishing the backup. The file browser opens local paths and includes a shortcut to Drop Zone's `data/library/`. Run `python3 disc-burner/disc_burner.py --check` before opening the interface.
+
+For audio CDs, add tracks in playback order and press `A` to prepare, preview, and burn the disc. Press `L` to listen to or export a converted track, or `V` to compare an existing CD with the prepared track list. The standalone `python3 disc-burner/burn_audio_cd.py` supports the same audio workflow from the command line. [Audio controls and verification](disc-burner/README.md#listen-and-verify)
+
+## Jellyfin disc library
+
+Jellyfin serves the imported library on port 8096. Press uppercase `J` in CD Wizard 69 to import a video disc or copy a data disc into the Movies library. The importer also runs from the command line, and the optional `disc-import.service` watches for disc insertion. [Jellyfin setup and imports](jellyfin/README.md)
 
 ## The home VPN installer
 
@@ -221,19 +234,29 @@ Press uppercase `J` in CD Wizard 69 to import a video DVD or copy files from a d
 
 The server routes IPv4 and IPv6 traffic through the home connection and pushes DNS servers. Router forwarding and an external-network test are separate steps. The script uses host-specific defaults such as the WAN interface, public host, and client username; read its variables and the VPN README before running it on another machine. The private keys and client profile must stay out of Git.
 
-## The status display
+## Status displays and launch pages
 
-`scripts/status-report.py` prints a bounded terminal dashboard for this server. It shows hostname, uptime, load, memory, disk, control-center/bot state, radio status and current track, phone-host systemd state, Home Assistant, SSH, and Docker. It reads local HTTP endpoints, `systemctl`, `/proc`, and `ffprobe`; most probes have short timeouts so a failed component does not stall the report. It is observational and does not make the services healthy by itself. The line `Run obaffle-status to refresh` assumes an alias or wrapper installed outside this repository; the direct invocation here is `python3 scripts/status-report.py`.
+- **Terminal status.** Run `python3 scripts/status-report.py` for host metrics, bot and radio status, and local system services. Add `--login` for the compact login view with web service uptime and Minecraft servers registered in the panel. Add `--animate` after `--login` to animate its greeting.
+- **Shantry status page.** Run `python3 status-page/app.py` or install the [user service](status-page/shantry-status.service). The server listens on `127.0.0.1:3011`, checks the configured public websites over HTTPS and the local ATM10 TCP port about once a minute, and serves the latest snapshot at `/api/status`.
+- **Minecraft landing page.** The [user service](minecraft-landing/shantry-minecraft-landing.service) serves the static site from `minecraft-landing/dist/` on loopback port 3012.
+- **Home launcher.** Serve [`home-launcher/dist/`](home-launcher/dist/index.html) as static files. The page links to Home Assistant, Music Assistant, and the server panel, and shows the SSH forwarding command used for SoulSync. Update the LAN addresses and SSH destination for another host.
 
-## Gather Round Trivia
+## Games and invitations
 
-[`trivia/README.md`](trivia/README.md) explains how to run the standalone game, share a LAN or public join link, configure the host PIN and Gemini API key, and add predefined question sets. The `trivia.service` user unit keeps it running on port 3006; the existing `obama-phone` Cloudflare Tunnel should route `trivia.shantry.com` to `http://127.0.0.1:3006`. The host screen shows live answer status and a large final-ten-seconds timer; players answer on their own devices.
+- **Gather Round Trivia** runs a live host screen and accepts answers from players' devices. The guide covers join links, host PIN and Gemini settings, and preset question sets. [Trivia guide](trivia/README.md)
+- **Castle Chess** supports multiplayer pairing, legal moves, match history, and Elo ratings. To play locally, install dependencies with `npm ci` in `chess/`, run `node server.mjs`, and create two accounts in separate browsers. [Chess guide](chess/README.md)
+- **RSVP** creates shareable invitations with images and stores guest acceptances. Admins sign in at `/admin`. Dated events offer a calendar download and can send one opt-in reminder via SMTP when the reminder timer is configured. [RSVP guide](rsvp/README.md)
 
-## Process watcher
+## Server panel and process watcher
 
-[`scripts/PROCESS_WATCH.md`](scripts/PROCESS_WATCH.md) explains how to subscribe to a private ntfy topic, select user or system services and standalone processes, and run the watcher as a user systemd service. It checks every 15 seconds, alerts after two down checks, and sends a recovery alert. Its selection, topic, and last reported state are private files under the user's home directory.
+The server panel manages registered Minecraft services, including Paper and a separate All the Mods 10 installation. It can review ATM10 releases, create versioned snapshots, and restore backups. It also watches selected services and processes and sends browser Web Push or ntfy alerts. [Setup, first sign-in, and backups](server-panel/README.md)
 
-The [server dashboard](server-panel/README.md) now manages those watches and notifications on this host. It also controls the existing Paper Minecraft server, provides a separate ATM10 installation slot, checks for stable ATM10 updates, and creates independent versioned snapshots before updates and restores. Its phone home-screen app is served at `https://panel.shantry.com`. The standalone watcher service is disabled after importing its configuration.
+The standalone watcher checks selected targets every 15 seconds and sends an ntfy alert after two down checks and on recovery. If you migrate its watches into the panel, disable `process-watch.service` so the panel handles alerts. [Standalone watcher setup](scripts/PROCESS_WATCH.md)
+
+## Host maintenance
+
+- **ProLiant UID light.** `uid-light.service` uses IPMI to show ATM10 state and interactive SSH activity on the chassis LED. Create the host-specific `/etc/default/uid-light` file with `UID_LIGHT_UNIT` set to the service to monitor. For a user unit, also set `UID_LIGHT_USER`. Set `UID_LIGHT_ATM10_PANEL_DB` to the absolute path of the panel database to include ATM10 readiness and panel-initiated restarts. [UID light behavior and installation](scripts/UID_LIGHT.md)
+- **Reboot timers.** The [systemd examples](scripts/reboot-timers/) schedule a full reboot on Sunday at 07:00 UTC and a userspace soft reboot Monday through Saturday at 07:00 UTC. The soft reboot timer is checked in with a `.disabled` suffix. Review the schedules and available systemd support before installing these system units.
 
 ## Running, data, and maintenance
 
@@ -248,7 +271,7 @@ The [server dashboard](server-panel/README.md) now manages those watches and not
 
 ### Local ports and public routes
 
-| Port | Service | Default binding | Public route described in component guide |
+| Port | Service | Default binding | Remote access |
 | --- | --- | --- | --- |
 | 3000 | Obama dashboard | loopback | none |
 | 3001 | Bot control center | loopback | none |
@@ -258,7 +281,11 @@ The [server dashboard](server-panel/README.md) now manages those watches and not
 | 8765 | TubeDrop | loopback | `you.shantry.com` through Cloudflare Tunnel |
 | 3006 | Gather Round Trivia | loopback | `trivia.shantry.com` through Cloudflare Tunnel |
 | 3007 | RSVP | loopback | `rsvp.shantry.com` through Cloudflare Tunnel |
+| 3008 | Castle Chess | loopback | `chess.shantry.com` through Cloudflare Tunnel |
 | 3010 | Obaffle server panel | loopback | `panel.shantry.com` through Cloudflare Tunnel |
+| 3011 | Shantry status page | loopback | Configure a tunnel or reverse proxy if needed |
+| 3012 | Minecraft landing page | loopback | Configure a tunnel or reverse proxy if needed |
+| 8096 | Jellyfin | published by Docker on the host | LAN access by default. See the Jellyfin guide for remote access |
 | 443/TCP | OpenVPN | network listener after installation | Home router port forward, separate from Cloudflare Tunnel |
 
 Port 3002 is the phone code's default; the documented host setup sets `PHONE_PORT=3003` because another local service occupies 3002. These addresses describe configuration in the repository; a local process and a public tunnel route must both be running for a public hostname to work.
@@ -276,7 +303,10 @@ Port 3002 is the phone code's default; the documented host setup sets `PHONE_POR
 | TubeDrop media | `YTDL_OUTPUT`, default `~/Downloads/YouTube` | Disk; outside this repository by default |
 | TubeDrop jobs and sessions | Process memory | Lost on restart |
 | Drop Zone originals, metadata, links | `dropbox-site/data/` | Disk; back up as one unit |
-| RSVP invitations and acceptances | `rsvp/data/` | SQLite database and generated admin password |
+| RSVP invitations, acceptances, and reminders | `rsvp/data/` | SQLite database, uploaded images, and private admin and mail settings |
+| Castle Chess accounts and games | `chess/data/` or `CHESS_DATA` | SQLite database and WAL files |
+| Jellyfin library and settings | `jellyfin/library/`, `jellyfin/config/` | Imported media and persistent server configuration |
+| Server panel and managed ATM10 | `~/.local/share/obaffle-panel/` or `PANEL_DATA` | Panel database, notification keys, managed installations, and snapshots |
 | OpenVPN certificates and profile | `/etc/openvpn/home/`, `/home/aidensmith/Home-Internet-TCP.ovpn` | Host files outside Git |
 
 Private `.env`, `admin.env`, and `service.env` files are host configuration, not documentation. Keep them and generated data out of public commits. A complete backup needs more than the Git repository: preserve uploaded files and SQLite metadata together, radio music and settings, any desired bot settings, TubeDrop output, and VPN keys/profile according to your recovery needs. The existing `.gitignore` files differ by component; check `git status` before committing.
@@ -284,9 +314,12 @@ Private `.env`, `admin.env`, and `service.env` files are host configuration, not
 ### Verification without starting paid or public services
 
 ```sh
-cd Obama && npm test && npm run typecheck
-cd ../Waffle && .venv/bin/python -m pytest -q
-cd ../disc-burner && python3 -m unittest test_disc_burner.py
+(cd Obama && npm test && npm run typecheck)
+(cd Waffle && .venv/bin/python -m pytest -q)
+(cd disc-burner && python3 -m unittest)
+(cd rsvp && python3 -m unittest test_app.py)
+python3 -m unittest discover -s scripts -p 'test_*.py'
+(cd server-panel && .venv/bin/python -m unittest test_panel.py)
 ```
 
 The other programs have no repo-wide test command. Their READMEs describe local smoke checks. API calls, live Discord voice, actual optical media, Twilio, public tunnels, and router connectivity require separate real-world tests. When behavior changes, update the component guide and this map together.
