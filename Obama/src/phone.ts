@@ -6,6 +6,7 @@ import { loadConfig } from "./config.js";
 import { createProviders } from "./providers/index.js";
 import { CartesiaTts } from "./cartesia.js";
 import { speechText } from "./audio.js";
+import { encodePhoneAudio } from "./phone-audio.js";
 import type { ChatMessage } from "./types.js";
 import { PhoneSettingsStore, DEFAULT_PHONE_GREETING, PHONE_SAFETY_INSTRUCTIONS, type PhoneSettings } from "./phone-settings.js";
 
@@ -135,11 +136,13 @@ class PhoneCall {
     if (!this.streamSid || this.closed) return;
     const speech = await tts.synthesize(speechText(message), this.settings?.voiceId ?? config.cartesiaDefaultVoiceId);
     if (this.closed) return;
-    const audio = encodeMulaw48k(speech.discordPcm);
-    for (let offset = 0; offset < audio.length; offset += 160) {
+    const audio = await encodePhoneAudio(speech.discordPcm);
+    if (this.closed) return;
+    // Twilio buffers outbound audio and plays it at 8 kHz. Queue the reply
+    // ahead of playback so local timer delays cannot create audible gaps.
+    for (let offset = 0; offset < audio.length; offset += 8_000) {
       if (this.ws.readyState !== WebSocket.OPEN) return;
-      this.ws.send(JSON.stringify({ event: "media", streamSid: this.streamSid, media: { payload: audio.subarray(offset, offset + 160).toString("base64") } }));
-      if (offset + 160 < audio.length) await new Promise((resolve) => setTimeout(resolve, 20));
+      this.ws.send(JSON.stringify({ event: "media", streamSid: this.streamSid, media: { payload: audio.subarray(offset, offset + 8_000).toString("base64") } }));
     }
     if (this.ws.readyState !== WebSocket.OPEN) return;
     const name = `playback-${++this.markSequence}`;
@@ -190,19 +193,6 @@ function decodeMulaw(input: Buffer): Buffer {
     const value = ~(input[i] ?? 0) & 255;
     const magnitude = (((value & 15) << 3) + 132) << ((value >> 4) & 7);
     output.writeInt16LE(Math.max(-32768, Math.min(32767, (value & 128) ? 132 - magnitude : magnitude - 132)), i * 2);
-  }
-  return output;
-}
-
-function encodeMulaw48k(stereo: Buffer): Buffer {
-  const output = Buffer.alloc(Math.floor(stereo.length / 24));
-  for (let i = 0; i < output.length; i++) {
-    let sample = stereo.readInt16LE(i * 24);
-    const sign = sample < 0 ? 0x80 : 0;
-    sample = Math.min(32635, Math.abs(sample)) + 132;
-    let exponent = 7;
-    for (let mask = 0x4000; exponent > 0 && !(sample & mask); mask >>= 1) exponent--;
-    output[i] = ~(sign | (exponent << 4) | ((sample >> (exponent + 3)) & 15)) & 255;
   }
   return output;
 }

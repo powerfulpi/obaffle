@@ -3,25 +3,56 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>drop</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='6') }}">
+  <title>drop · by shantry</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400&amp;family=DM+Sans:wght@400&amp;display=swap">
+  <link rel="stylesheet" href="/static/shantry-transition/linkTransition.css?v=2">
+  <script src="/static/shantry-transition/linkArrival.js?v=1"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='10') }}">
 </head>
 <body>
   <div class="page">
-    <header><a class="name" href="{{ url_for('index') }}">drop</a></header>
+    <header><a class="name" href="{{ url_for('index') }}">drop <small class="shantry-credit">· by shantry</small></a><a class="shantry-home" href="https://shantry.com/" aria-label="Home — shantry.com">⌂ Home</a></header>
     <main>
       <h1>upload file the
       </h1>
       {% with messages = get_flashed_messages() %}{% if messages %}<p class="message" role="status">{{ messages[0] }}</p>{% endif %}{% endwith %}
       {% if files is none %}
         <section class="login">
-          <h2>Passcode</h2>
-          <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><label for="password">Enter the passcode to see and add files.</label><div class="login-row"><input id="password" name="password" type="password" autocomplete="current-password" required autofocus><button type="submit">Enter</button></div></form>
+          {% if verification_email %}
+          <h2>Verify your email</h2>
+          <p class="verification-address">A verification email was sent to <strong>{{ verification_email }}</strong>.</p>
+          <form method="post" action="{{ url_for('verify_email') }}" class="account-form">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <label for="code">6-digit verification code</label>
+            <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus>
+            <button type="submit">Verify email</button>
+          </form>
+          <form method="post" action="{{ url_for('resend_verification') }}" class="verification-back">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            Didn't get the email? <button class="text-button" type="submit">Resend code</button>
+          </form>
+          <form method="post" action="{{ url_for('cancel_verification') }}" class="verification-back">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            Got it wrong? <button class="text-button" type="submit">Go back</button>
+          </form>
+          {% else %}
+          <h2>Sign in or create an account</h2>
+          <p>Everyone gets 6 GB of storage. You might get an upgrade if you're a good boy.</p>
+          <form method="post" class="account-form">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required autofocus>
+            <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required>
+            <div class="login-row"><button type="submit" name="action" value="login">Sign in</button><button type="submit" name="action" value="register">Create account</button></div>
+          </form>
+          <p>See <a href="https://shantry.com/privacy/index.html#drop-zone" rel="noreferrer">Privacy</a> · <a href="https://shantry.com/terms/index.html#drop-zone" rel="noreferrer">Terms</a> before creating an account.</p>
+          {% endif %}
         </section>
       {% else %}
+        <section class="storage"><strong>{{ email }}</strong><p>{{ used|size }} of 6 GB used · You might get an upgrade if you're a good boy.</p><progress value="{{ used }}" max="{{ quota }}"></progress></section>
         <nav class="breadcrumbs" aria-label="Folder path"><a href="{{ url_for('index') }}">All files</a>{% for folder in breadcrumbs %}<span>/</span><a href="{{ url_for('index', folder=folder.id) }}" {% if loop.last %}aria-current="page"{% endif %}>{{ folder.name }}</a>{% endfor %}</nav>
         <section class="upload">
           <h2>Add files here</h2>
+          <p>Anyone with a file’s link can open it without signing in.</p>
           <form id="upload-form" action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data">
             <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="folder_id" value="{{ current_id or '' }}">
             <label class="file-picker" for="files"><strong>Choose files</strong><span>or drop them here</span><input id="files" name="files" type="file" multiple required></label>
@@ -49,8 +80,8 @@
                 <a href="{{ url_for('download', token=file.id) }}">Download</a>
                 <details class="actions file-menu"><summary aria-label="More options for {{ file.name }}" title="More options">⋯</summary><div class="action-panel">
                 {% if file.name|previewable %}<button class="text-button copy" type="button" data-url="{{ url_for('named_preview', requested_path=preview_paths[file.id], _external=True, v='3') if preview_paths[file.id] else url_for('preview_by_id', token=file.id, _external=True, v='3') }}">Copy media link</button>{% endif %}
+                {% if preview_paths[file.id] %}<button class="text-button copy" type="button" data-url="{{ url_for('named_preview', requested_path=preview_paths[file.id], _external=True) }}">Copy direct link</button>{% endif %}
                 <button class="text-button copy" type="button" data-url="{{ url_for('download', token=file.id, _external=True) }}">Copy download link</button>
-                <button class="text-button copy" type="button" data-url="{{ local_paths[file.id] }}">Copy internal file location</button>
                 <form action="{{ url_for('rename_file', token=file.id) }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="current_folder" value="{{ current_id or '' }}"><label for="rename-file-{{ file.id }}">Rename</label><div><input id="rename-file-{{ file.id }}" name="name" value="{{ file.name }}" maxlength="200" required><button type="submit">Save</button></div></form>
                 <form action="{{ url_for('move_file', token=file.id) }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="current_folder" value="{{ current_id or '' }}"><label for="move-file-{{ file.id }}">Move to</label><div><select id="move-file-{{ file.id }}" name="destination"><option value="">All files</option>{% for id, path in folder_choices %}<option value="{{ id }}" {% if id == current_id %}selected{% endif %}>{{ path }}</option>{% endfor %}</select><button type="submit">Move</button></div></form>
                 <form action="{{ url_for('delete', token=file.id) }}" method="post" onsubmit="return confirm('Delete this file and disable its link?')"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="current_folder" value="{{ current_id or '' }}"><button class="text-button delete" type="submit">Delete file</button></form>
@@ -61,8 +92,8 @@
         </section>
       {% endif %}
     </main>
-    <footer>yeah</footer>
+    <footer><a href="https://shantry.com/privacy/index.html#drop-zone" rel="noreferrer">Privacy</a> · <a href="https://shantry.com/terms/index.html#drop-zone" rel="noreferrer">Terms</a> · <a href="https://shantry.com/terms/index.html#report-content" rel="noreferrer">Report a file</a></footer>
   </div>
-  <script src="{{ url_for('static', filename='app.js', v='6') }}"></script>
+  <script src="{{ url_for('static', filename='app.js', v='7') }}"></script>
 </body>
 </html>

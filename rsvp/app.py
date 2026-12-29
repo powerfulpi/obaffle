@@ -31,6 +31,11 @@ MAX_IMAGES = 5
 MAX_UPLOAD_BYTES = MAX_IMAGES * MAX_IMAGE_BYTES + MAX_FORM_BYTES
 DEFAULT_TIME_ZONE = os.environ.get("RSVP_DEFAULT_TIME_ZONE", "America/New_York")
 STYLESHEET = b"""
+.shantry-home { display: inline-flex; align-items: center; gap: .35em; padding: .45em .7em; border: 1px solid currentColor; border-radius: .4em; color: inherit; font: 500 .85rem/1.25 system-ui, sans-serif; text-decoration: none; white-space: nowrap; max-width: 100%; }
+.shantry-home:hover { text-decoration: underline; }
+.shantry-brand { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin: 0 0 .75rem; }
+.shantry-credit { display: inline-block; font: 500 .85rem/1.3 system-ui, sans-serif; letter-spacing: normal; text-transform: none; white-space: nowrap; }
+
 main { width: 100%; padding: clamp(.75rem, 2vw, 1.25rem); text-align: center; font-size: 1rem; line-height: 1.35; }
 main h1 { margin: .25rem 0 .5rem; font-size: clamp(1.8rem, 4vw, 2.5rem); }
 main h2, main h3 { margin: .5rem 0 .25rem; }
@@ -178,13 +183,24 @@ def slug_available(db: sqlite3.Connection, slug: str, event_id: int | None = Non
     return (event is None or event[0] == event_id) and (alias is None or alias[0] == event_id)
 
 
-def page(title: str, body: str, metadata: str = "") -> bytes:
+def page(title: str, body: str, metadata: str = "", *, arrival: bool = False, branded: bool = True) -> bytes:
+    transition = (
+        '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400&amp;family=DM+Sans:wght@400&amp;display=swap">'
+        '<link rel="stylesheet" href="https://drop.shantry.com/static/shantry-transition/linkTransition.css?v=2">'
+        '<script src="https://drop.shantry.com/static/shantry-transition/linkArrival.js?v=1"></script>'
+    ) if arrival else ""
+    credit = " · by shantry" if branded else ""
+    branding = (
+        '<div class="shantry-brand"><strong>RSVP <small class="shantry-credit">· by shantry</small></strong>'
+        '<a class="shantry-home" href="https://shantry.com/" aria-label="Home — shantry.com">⌂ Home</a></div>'
+    ) if branded else ""
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         '<link rel="stylesheet" href="https://cdn.simplecss.org/simple.min.css">'
-        '<link rel="stylesheet" href="/style.css">'
-        f"<title>{escape(title)}</title>{metadata}</head><body><main>{body}</main></body></html>"
+        '<link rel="stylesheet" href="/style.css?v=shantry-credit">'
+        f"<title>{escape(title)}{credit}</title>{metadata}{transition}</head><body><main>{branding}"
+        f"{body}</main></body></html>"
     ).encode("utf-8")
 
 
@@ -238,6 +254,12 @@ def initialize() -> str:
                 slug TEXT PRIMARY KEY,
                 event_id INTEGER NOT NULL REFERENCES events(id)
             );
+            CREATE TABLE IF NOT EXISTS sent_confirmations (
+                event_id INTEGER NOT NULL REFERENCES events(id),
+                email TEXT NOT NULL,
+                sent_at TEXT NOT NULL,
+                PRIMARY KEY (event_id, email)
+            );
             CREATE TABLE IF NOT EXISTS sent_reminders (
                 event_id INTEGER NOT NULL REFERENCES events(id),
                 email TEXT NOT NULL,
@@ -252,6 +274,8 @@ def initialize() -> str:
             db.execute("ALTER TABLE events ADD COLUMN slug TEXT")
         if "reminder_opt_in" not in {row[1] for row in db.execute("PRAGMA table_info(acceptances)")}:
             db.execute("ALTER TABLE acceptances ADD COLUMN reminder_opt_in INTEGER NOT NULL DEFAULT 0")
+        if "confirmation_pending" not in {row[1] for row in db.execute("PRAGMA table_info(acceptances)")}:
+            db.execute("ALTER TABLE acceptances ADD COLUMN confirmation_pending INTEGER NOT NULL DEFAULT 0")
         db.execute("UPDATE events SET slug = token WHERE slug IS NULL")
         db.execute("CREATE UNIQUE INDEX IF NOT EXISTS events_slug ON events(slug)")
     DB_PATH.chmod(0o600)
@@ -263,16 +287,29 @@ def initialize() -> str:
 class RSVPHandler(BaseHTTPRequestHandler):
     server: "RSVPServer"
 
-    def respond(self, status: int, content: bytes, *, auth: bool = False) -> None:
+    def page(self, title: str, body: str, metadata: str = "", *, arrival: bool = False) -> bytes:
+        path = urlsplit(self.path).path
+        branded = path != "/admin" and not path.startswith("/admin/")
+        return page(title, body, metadata, arrival=arrival, branded=branded)
+
+    def respond(self, status: int, content: bytes, *, auth: bool = False, arrival: bool = False) -> None:
         self.send_response(status)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(content)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        style_sources = "'self' https://cdn.simplecss.org"
+        transition_policy = ""
+        if arrival:
+            style_sources += " https://fonts.googleapis.com https://drop.shantry.com/static/shantry-transition/"
+            transition_policy = (
+                "script-src https://drop.shantry.com/static/shantry-transition/linkArrival.js; "
+                "font-src https://fonts.gstatic.com; "
+            )
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'none'; img-src 'self'; style-src 'self' https://cdn.simplecss.org; "
-            "form-action 'self'; base-uri 'none'",
+            f"default-src 'none'; img-src 'self'; style-src {style_sources}; "
+            f"{transition_policy}form-action 'self'; base-uri 'none'",
         )
         if auth:
             self.send_header("WWW-Authenticate", 'Basic realm="RSVP admin", charset="UTF-8"')
@@ -302,12 +339,12 @@ class RSVPHandler(BaseHTTPRequestHandler):
 
     def respond_image(self, filename: str) -> None:
         if not re.fullmatch(r"[0-9a-f]{32}\.(png|jpeg|gif|webp)", filename):
-            self.respond(404, page("Not found", "<h1>Not found</h1>"))
+            self.respond(404, self.page("Not found", "<h1>Not found</h1>"))
             return
         try:
             content = (image_dir() / filename).read_bytes()
         except FileNotFoundError:
-            self.respond(404, page("Not found", "<h1>Not found</h1>"))
+            self.respond(404, self.page("Not found", "<h1>Not found</h1>"))
             return
         self.send_response(200)
         self.send_header("Content-Type", f"image/{filename.rsplit('.', 1)[1]}")
@@ -341,14 +378,14 @@ class RSVPHandler(BaseHTTPRequestHandler):
         media_type = content_type.split(";", 1)[0].strip().lower()
         limit = MAX_UPLOAD_BYTES if media_type == "multipart/form-data" else MAX_FORM_BYTES
         if length < 0 or length > limit:
-            self.respond(413, page("Invalid form", "<h1>Invalid form size</h1>"))
+            self.respond(413, self.page("Invalid form", "<h1>Invalid form size</h1>"))
             return None
         if media_type not in ("application/x-www-form-urlencoded", "multipart/form-data"):
-            self.respond(415, page("Invalid form", "<h1>Invalid form type</h1>"))
+            self.respond(415, self.page("Invalid form", "<h1>Invalid form type</h1>"))
             return None
         origin = self.headers.get("Origin")
         if origin and urlsplit(origin).netloc != self.headers.get("Host", ""):
-            self.respond(403, page("Forbidden", "<h1>Forbidden</h1>"))
+            self.respond(403, self.page("Forbidden", "<h1>Forbidden</h1>"))
             return None
         body = self.rfile.read(length)
         if media_type == "application/x-www-form-urlencoded":
@@ -358,7 +395,7 @@ class RSVPHandler(BaseHTTPRequestHandler):
             b"Content-Type: " + content_type.encode("ascii", "replace") + b"\r\nMIME-Version: 1.0\r\n\r\n" + body
         )
         if not message.is_multipart():
-            self.respond(400, page("Invalid form", "<h1>Invalid upload</h1>"))
+            self.respond(400, self.page("Invalid form", "<h1>Invalid upload</h1>"))
             return None
         fields: dict[str, str] = {}
         uploads: list[bytes] = []
@@ -369,14 +406,14 @@ class RSVPHandler(BaseHTTPRequestHandler):
             name = part.get_param("name", header="content-disposition")
             content = part.get_payload(decode=True)
             if not isinstance(content, bytes):
-                self.respond(400, page("Invalid form", "<h1>Invalid upload</h1>"))
+                self.respond(400, self.page("Invalid form", "<h1>Invalid upload</h1>"))
                 return None
             if name == "images" and part.get_filename():
                 if len(content) > MAX_IMAGE_BYTES or len(uploads) >= MAX_IMAGES:
-                    self.respond(413, page("Invalid image", "<h1>Images must be under 5 MB each, up to five.</h1>"))
+                    self.respond(413, self.page("Invalid image", "<h1>Images must be under 5 MB each, up to five.</h1>"))
                     return None
                 if image_type(content) is None:
-                    self.respond(400, page("Invalid image", "<h1>Use PNG, JPEG, GIF, or WebP images.</h1>"))
+                    self.respond(400, self.page("Invalid image", "<h1>Use PNG, JPEG, GIF, or WebP images.</h1>"))
                     return None
                 uploads.append(content)
             elif name == "remove_images":
@@ -426,18 +463,23 @@ class RSVPHandler(BaseHTTPRequestHandler):
             self.respond_image(path[8:])
             return
         if path == "/":
-            self.respond(200, page("RSVP", "<h1>RSVP</h1><p>Use the invitation link from your host.</p>"))
+            self.respond(200, self.page(
+                "RSVP",
+                '<h1>RSVP</h1><p>Use the invitation link from your host.</p>'
+                '<p><a href="https://shantry.com/privacy/index.html#rsvp" rel="noreferrer">Privacy</a></p>',
+                arrival=True,
+            ), arrival=True)
             return
         if path == "/admin":
             if not self.admin_authorized():
-                self.respond(401, page("Admin", "<h1>Admin access required</h1>"), auth=True)
+                self.respond(401, self.page("Admin", "<h1>Admin access required</h1>"), auth=True)
                 return
             self.show_admin()
             return
         edit_match = re.fullmatch(r"/admin/events/(\d+)/edit", path)
         if edit_match:
             if not self.admin_authorized():
-                self.respond(401, page("Admin", "<h1>Admin access required</h1>"), auth=True)
+                self.respond(401, self.page("Admin", "<h1>Admin access required</h1>"), auth=True)
                 return
             self.show_edit(int(edit_match.group(1)))
             return
@@ -466,9 +508,9 @@ class RSVPHandler(BaseHTTPRequestHandler):
                         f'<p>Don&#x27;t forget to mark your calendar! '
                         f'<a href="/r/{escape(event["slug"])}/calendar.ics">Add to calendar</a></p>'
                     )
-                self.respond(200, page("RSVP received", "".join(parts)))
+                self.respond(200, self.page("RSVP received", "".join(parts)))
                 return
-        self.respond(404, page("Not found", "<h1>Not found</h1>"))
+        self.respond(404, self.page("Not found", "<h1>Not found</h1>"))
 
     def update_event(self, event_id: int) -> None:
         parsed = self.form()
@@ -476,17 +518,17 @@ class RSVPHandler(BaseHTTPRequestHandler):
             return
         fields, uploads, removals = parsed
         if not hmac.compare_digest(fields.get("csrf", ""), self.csrf_token(f"edit-event:{event_id}")):
-            self.respond(403, page("Forbidden", "<h1>Forbidden</h1>"))
+            self.respond(403, self.page("Forbidden", "<h1>Forbidden</h1>"))
             return
         if not self.valid_event(fields):
-            self.respond(400, page("Invalid RSVP", "<h1>Title is required and fields must be short.</h1>"))
+            self.respond(400, self.page("Invalid RSVP", "<h1>Title is required and fields must be short.</h1>"))
             return
         new_slug = fields.get("slug", "")
         if new_slug and not valid_slug(new_slug):
-            self.respond(400, page("Invalid link", "<h1>Use 1–64 letters, numbers, hyphens, or underscores for the link.</h1>"))
+            self.respond(400, self.page("Invalid link", "<h1>Use 1–64 letters, numbers, hyphens, or underscores for the link.</h1>"))
             return
         if any(not value.isdecimal() for value in removals):
-            self.respond(400, page("Invalid image", "<h1>Invalid image selection</h1>"))
+            self.respond(400, self.page("Invalid image", "<h1>Invalid image selection</h1>"))
             return
         remove_ids = {int(value) for value in removals}
         saved: list[Path] = []
@@ -496,18 +538,18 @@ class RSVPHandler(BaseHTTPRequestHandler):
                 db.execute("BEGIN IMMEDIATE")
                 event = db.execute("SELECT slug, event_timezone FROM events WHERE id = ?", (event_id,)).fetchone()
                 if event is None:
-                    self.respond(404, page("Not found", "<h1>Not found</h1>"))
+                    self.respond(404, self.page("Not found", "<h1>Not found</h1>"))
                     return
                 new_slug = event[0] if not new_slug or new_slug == event[0] else new_slug.lower()
                 if not slug_available(db, new_slug, event_id):
-                    self.respond(409, page("Link in use", "<h1>That invitation link is already in use.</h1>"))
+                    self.respond(409, self.page("Link in use", "<h1>That invitation link is already in use.</h1>"))
                     return
                 images = db.execute("SELECT id, filename FROM event_images WHERE event_id = ?", (event_id,)).fetchall()
                 if not remove_ids.issubset({image[0] for image in images}):
-                    self.respond(400, page("Invalid image", "<h1>Invalid image selection</h1>"))
+                    self.respond(400, self.page("Invalid image", "<h1>Invalid image selection</h1>"))
                     return
                 if len(images) - len(remove_ids) + len(uploads) > MAX_IMAGES:
-                    self.respond(400, page("Too many images", "<h1>Use up to five images per RSVP.</h1>"))
+                    self.respond(400, self.page("Too many images", "<h1>Use up to five images per RSVP.</h1>"))
                     return
                 db.execute(
                     "UPDATE events SET title = ?, event_date = ?, event_timezone = ?, location = ?, details = ?, slug = ? "
@@ -535,21 +577,21 @@ class RSVPHandler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/admin/events":
             if not self.admin_authorized():
-                self.respond(401, page("Admin", "<h1>Admin access required</h1>"), auth=True)
+                self.respond(401, self.page("Admin", "<h1>Admin access required</h1>"), auth=True)
                 return
             parsed = self.form()
             if parsed is None:
                 return
             fields, uploads, _ = parsed
             if not hmac.compare_digest(fields.get("csrf", ""), self.csrf_token("create-event")):
-                self.respond(403, page("Forbidden", "<h1>Forbidden</h1>"))
+                self.respond(403, self.page("Forbidden", "<h1>Forbidden</h1>"))
                 return
             if not self.valid_event(fields):
-                self.respond(400, page("Invalid RSVP", "<h1>Title is required and fields must be short.</h1>"))
+                self.respond(400, self.page("Invalid RSVP", "<h1>Title is required and fields must be short.</h1>"))
                 return
             slug = fields.get("slug", "").lower()
             if slug and not valid_slug(slug):
-                self.respond(400, page("Invalid link", "<h1>Use 1–64 letters, numbers, hyphens, or underscores for the link.</h1>"))
+                self.respond(400, self.page("Invalid link", "<h1>Use 1–64 letters, numbers, hyphens, or underscores for the link.</h1>"))
                 return
             saved: list[Path] = []
             try:
@@ -558,7 +600,7 @@ class RSVPHandler(BaseHTTPRequestHandler):
                     token = secrets.token_urlsafe(18)
                     slug = slug or token
                     if not slug_available(db, slug):
-                        self.respond(409, page("Link in use", "<h1>That invitation link is already in use.</h1>"))
+                        self.respond(409, self.page("Link in use", "<h1>That invitation link is already in use.</h1>"))
                         return
                     event_id = db.execute(
                         "INSERT INTO events (token, slug, title, event_date, event_timezone, location, details, created_at) "
@@ -577,14 +619,14 @@ class RSVPHandler(BaseHTTPRequestHandler):
         edit_match = re.fullmatch(r"/admin/events/(\d+)/edit", path)
         if edit_match:
             if not self.admin_authorized():
-                self.respond(401, page("Admin", "<h1>Admin access required</h1>"), auth=True)
+                self.respond(401, self.page("Admin", "<h1>Admin access required</h1>"), auth=True)
                 return
             self.update_event(int(edit_match.group(1)))
             return
         delete_match = re.fullmatch(r"/admin/acceptances/(\d+)/delete", path)
         if delete_match:
             if not self.admin_authorized():
-                self.respond(401, page("Admin", "<h1>Admin access required</h1>"), auth=True)
+                self.respond(401, self.page("Admin", "<h1>Admin access required</h1>"), auth=True)
                 return
             parsed = self.form()
             if parsed is None:
@@ -592,12 +634,12 @@ class RSVPHandler(BaseHTTPRequestHandler):
             fields, _, _ = parsed
             acceptance_id = int(delete_match.group(1))
             if not hmac.compare_digest(fields.get("csrf", ""), self.csrf_token(f"delete-acceptance:{acceptance_id}")):
-                self.respond(403, page("Forbidden", "<h1>Forbidden</h1>"))
+                self.respond(403, self.page("Forbidden", "<h1>Forbidden</h1>"))
                 return
             with sqlite3.connect(DB_PATH) as db:
                 acceptance = db.execute("SELECT event_id FROM acceptances WHERE id = ?", (acceptance_id,)).fetchone()
                 if acceptance is None:
-                    self.respond(404, page("Not found", "<h1>Acceptance not found</h1>"))
+                    self.respond(404, self.page("Not found", "<h1>Acceptance not found</h1>"))
                     return
                 db.execute("DELETE FROM acceptances WHERE id = ?", (acceptance_id,))
             self.redirect(f"/admin?open={acceptance[0]}#event-{acceptance[0]}")
@@ -612,22 +654,23 @@ class RSVPHandler(BaseHTTPRequestHandler):
             reminder_opt_in = fields.get("reminder_opt_in") == "yes"
             if (not name or len(name) > 200 or (email and not valid_email(email))
                     or (reminder_opt_in and not email)):
-                self.respond(400, page("Invalid RSVP", "<h1>Enter your name.</h1>"))
+                self.respond(400, self.page("Invalid RSVP", "<h1>Enter your name.</h1>"))
                 return
             with sqlite3.connect(DB_PATH) as db:
                 db.row_factory = sqlite3.Row
                 event, _ = event_for_slug(db, slug)
                 if event is None:
-                    self.respond(404, page("Not found", "<h1>Not found</h1>"))
+                    self.respond(404, self.page("Not found", "<h1>Not found</h1>"))
                     return
                 db.execute(
-                    "INSERT INTO acceptances (event_id, name, email, reminder_opt_in, created_at) "
-                    "VALUES (?, ?, ?, ?, ?)",
-                    (event["id"], name, email, int(reminder_opt_in), datetime.now(timezone.utc).isoformat()),
+                    "INSERT INTO acceptances (event_id, name, email, reminder_opt_in, created_at, confirmation_pending) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (event["id"], name, email, int(reminder_opt_in), datetime.now(timezone.utc).isoformat(),
+                     int(bool(email) and os.environ.get("RSVP_CONFIRM_EMAIL") == "1")),
                 )
             self.redirect(f"/r/{event['slug']}/thanks")
             return
-        self.respond(404, page("Not found", "<h1>Not found</h1>"))
+        self.respond(404, self.page("Not found", "<h1>Not found</h1>"))
 
     def show_calendar(self, slug: str) -> None:
         with sqlite3.connect(DB_PATH) as db:
@@ -641,7 +684,7 @@ class RSVPHandler(BaseHTTPRequestHandler):
             event["details"], event["event_timezone"]
         ) if event else None
         if content is None:
-            self.respond(404, page("Not found", "<h1>Calendar event unavailable</h1>"))
+            self.respond(404, self.page("Not found", "<h1>Calendar event unavailable</h1>"))
             return
         self.send_response(200)
         self.send_header("Content-Type", "text/calendar; charset=utf-8")
@@ -692,7 +735,7 @@ class RSVPHandler(BaseHTTPRequestHandler):
                 "SELECT filename FROM event_images WHERE event_id = ? ORDER BY id", (event[0],)
             ).fetchall() if event else []
         if event is None:
-            self.respond(404, page("Not found", "<h1>Not found</h1>"))
+            self.respond(404, self.page("Not found", "<h1>Not found</h1>"))
             return
         if alias:
             self.redirect_alias(f"/r/{event['slug']}")
@@ -721,11 +764,13 @@ class RSVPHandler(BaseHTTPRequestHandler):
         parts.append(
             f'<form action="/r/{escape(slug)}/accept" method="post">'
             '<div class="rsvp-fields"><label>Name <input name="name" required maxlength="200"></label>'
-            '<label>Email (optional) <input name="email" type="email" maxlength="320"></label></div>'
+            f'<label>Email ({"optional, for RSVP confirmation" if os.environ.get("RSVP_CONFIRM_EMAIL") == "1" else "optional"}) <input name="email" type="email" maxlength="320"></label></div>'
             f'{reminder_field}'
+            '<p>The organizer can see your name and any email you provide. '
+            '<a href="https://shantry.com/privacy/index.html#rsvp" rel="noreferrer">RSVP privacy notice</a></p>'
             '<p><button type="submit">Accept invitation</button></p></form>'
         )
-        self.respond(200, page(title, "".join(parts), self.invitation_metadata(event, images[0][0] if images else None)))
+        self.respond(200, self.page(title, "".join(parts), self.invitation_metadata(event, images[0][0] if images else None)))
 
     def show_edit(self, event_id: int) -> None:
         with sqlite3.connect(DB_PATH) as db:
@@ -735,7 +780,7 @@ class RSVPHandler(BaseHTTPRequestHandler):
                 "SELECT id, filename FROM event_images WHERE event_id = ? ORDER BY id", (event_id,)
             ).fetchall() if event else []
         if event is None:
-            self.respond(404, page("Not found", "<h1>Not found</h1>"))
+            self.respond(404, self.page("Not found", "<h1>Not found</h1>"))
             return
         parts = [
             f'<p><a href="/admin">Back to RSVPs</a></p><h1>Edit {escape(event["title"])}</h1>',
@@ -762,7 +807,7 @@ class RSVPHandler(BaseHTTPRequestHandler):
             '<p>Up to five images per RSVP, 5 MB each. The first image appears in shared-link previews.</p>',
             '<button type="submit">Save changes</button></form>',
         ])
-        self.respond(200, page(f'Edit {event["title"]}', "".join(parts)))
+        self.respond(200, self.page(f'Edit {event["title"]}', "".join(parts)))
 
     def show_admin(self) -> None:
         csrf = self.csrf_token("create-event")
@@ -816,7 +861,7 @@ class RSVPHandler(BaseHTTPRequestHandler):
         if not events:
             parts.append("<p>No RSVPs yet.</p>")
         parts.append("</div>")
-        self.respond(200, page("RSVP admin", "".join(parts)))
+        self.respond(200, self.page("RSVP admin", "".join(parts)))
 
 
 class RSVPServer(ThreadingHTTPServer):

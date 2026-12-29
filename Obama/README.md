@@ -14,6 +14,8 @@ The Discord bot application owner can privately manage the phone from any server
 
 The phone server waits for Twilio to confirm that each spoken reply has finished playing, then ignores the next 500 ms of incoming audio. Callers should wait until the reply ends before speaking. It requires at least 350 ms of audio above `PHONE_MIN_RMS_DBFS=-35` before sending an utterance to transcription. If quiet callers are missed, lower that threshold (for example, `-40`) or reduce `PHONE_MIN_ACTIVE_SPEECH_MS`; if background sounds still trigger it, raise the threshold toward `-30`. Restart `phone-host.service` after changing these values.
 
+The phone server requires `ffmpeg` on PATH. It filters and gently compresses Cartesia speech before resampling and encoding it as 8 kHz mono μ-law for Twilio. Replies are queued in Twilio's playback buffer to avoid gaps caused by local timer delays.
+
 1. Set the usual provider keys and `CARTESIA_DEFAULT_VOICE_ID` in `Obama/.env`. You do not need a Discord token for the phone process. Set `AI_PROVIDER` and `STT_PROVIDER` to the providers for which you have keys.
 2. Generate a secret with `openssl rand -base64 36 | tr '+/' '-_' | tr -d '='` and add `PHONE_WEBHOOK_TOKEN=<secret>` to `.env`.
 3. Set `PHONE_PUBLIC_URL=https://your-public-host` and optionally `PHONE_PORT=3002`. The public host must forward HTTPS and WebSocket traffic to `127.0.0.1:3002`. A tunnel such as Cloudflare Tunnel or a reverse proxy with TLS works; keep it running while calls are expected.
@@ -46,6 +48,24 @@ The bot is intentionally configured to identify itself as an assistant rather th
 - Playback feedback suppression with spoken interruption (`Obama, stop`) and a one-answer-per-server guard.
 - Optional voice captions in a text channel configured in code.
 - Mention the bot with an attached image to ask about it; accompanying questions and links are included.
+
+### Minor spelling mistake
+
+In ordinary server chat, Obama replies to common English typos like `teh` or
+`definately` with `assets/minor-spelling-mistake.jpg` and no ping. Keep the
+`assets/` directory beside `dist/` when deploying. This runs automatically,
+even with conversation mode off, and stays out of `ObamaHelp`. Commands and
+direct mentions take priority. Obama sends one separate image reply for each
+detected typo, including repeats, with no cooldown between messages. For
+example, `teh teh speling` gets three replies. A successful image reply skips
+the ambient conversation roll.
+
+The check runs locally using the shared English list from
+[CSpell Common English Misspellings](https://www.npmjs.com/package/@cspell/dict-en-common-misspellings)
+by Street Side Software (CC BY-SA 4.0) with chat-specific filters and additions
+in `src/spelling.ts`. It skips code, links and Discord quotes. It can miss
+unlisted typos or match a name that looks like a typo. The check itself
+stores no message text and makes no AI requests.
 
 ## Requirements
 

@@ -1,0 +1,21 @@
+services:
+  jellyfin:
+    volumes:
+      - type: bind
+        source: /srv2/MediaArchive/Jellyfin
+        target: /media
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /srv2/MediaArchive/Managed/media
+        target: /managed
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /srv2/MediaArchive/SoulSync/Transfer
+        target: /soulsync-music
+        read_only: true
+        bind:
+          create_host_path: false

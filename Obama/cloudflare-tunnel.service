@@ -1,0 +1,13 @@
+[Unit]
+Description=Cloudflare Tunnel for Shantry services
+
+[Service]
+Type=simple
+WorkingDirectory=/home/aidensmith/obaffle/Obama
+EnvironmentFile=/home/aidensmith/obaffle/Obama/.env
+ExecStart=/bin/sh -c 'export TUNNEL_TOKEN="$${CLOUDFLARE_TUNNEL_TOKEN}"; exec /home/aidensmith/obaffle/Obama/.local/bin/cloudflared tunnel --no-autoupdate run'
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

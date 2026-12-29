@@ -119,9 +119,14 @@ LOGIN_SERVICES = (
     ("Server panel", "server-panel.service", 3010),
     ("Shantry status", "shantry-status.service", 3011),
     ("Minecraft website", "shantry-minecraft-landing.service", 3012),
-    ("TubeDrop", "tubedrop.service", 8765),
+    ("you", "tubedrop.service", 8765),
 )
 LOGIN_NAME_WIDTH = 38
+WIREGUARD_UNIT = "wg-quick@wg0.service"
+
+
+def wireguard_up():
+    return bool(run("ip", "-o", "link", "show", "dev", "wg0", "up", "type", "wireguard"))
 
 
 def minecraft_servers():
@@ -202,17 +207,11 @@ def login_greeting(rows, inventory_available, animate):
 
 def login_report(animate=False):
     banner = (
-        "                    ▄      ▄▄▄  ▄▄▄▄  ▄▄▄▄",
-        "                    █     █   █ █   █ █   █",
-        "                    █     █   █ █▀▀▀  █   █",
-        "                    █     █   █ █  ▀▄ █   █",
-        "                    █▄▄▄▄  ▀▀▀  ▀   ▀ ▀▀▀▀",
-        "",
-        " ▄▄▄▄ ▄▄▄▄   ▄▄▄  ▄   ▄  ▄▄▄▄ ▄     ▄▄▄▄▄ ▄▄▄▄  ▄▄▄ ▄▄▄▄▄  ▄▄▄▄",
-        "█     █   █ █   █ ██  █ █     █     █     █   █  █    █   █",
-        "█ ▀▀█ █▀▀▀  █▀▀▀█ █ █ █ █ ▀▀█ █     █▀▀▀  █▀▀▀▄  █    █    ▀▀▀▄",
-        "█   █ █  ▀▄ █   █ █  ██ █   █ █     █     █   █  █    █       █",
-        " ▀▀▀  ▀   ▀ ▀   ▀ ▀   ▀  ▀▀▀  █▄▄▄▄ ▀▀▀▀▀ ▀▀▀▀  ▀▀▀  ▀  ▀▀▀▀",
+        "   __               __   _____                   __    __  _  __",
+        "  / /  ___  _______/ /  / ___/______  ___  ___  / /__ / / (_)/ /_ ___",
+        " / /__/ _ \\/ __/ _  /  / (_ / __/ _ `/ _ \\/ _ `/ / -_) _ \\/ / __/(_-<",
+        "/____/\\___/_/  \\_,_/   \\___/_/  \\_,_/_//_/\\_, /_/\\__/_.__/_/\\__//___/",
+        "                                         /___/",
     )
     width = max(map(len, banner))
     tiles = "◆◇ " * ((width + 2) // 3)
@@ -227,10 +226,12 @@ def login_report(animate=False):
     user_names = [name for _, name, _ in LOGIN_SERVICES]
     user_names.extend(s["unit"] for s in servers if s.get("unit") and s.get("scope") != "system")
     system_names = [s["unit"] for s in servers if s.get("unit") and s.get("scope") == "system"]
+    system_names.append(WIREGUARD_UNIT)
     with ThreadPoolExecutor(max_workers=16) as pool:
         users = pool.submit(unit_states, user_names)
         systems = pool.submit(unit_states, system_names, False)
         bots = pool.submit(fetch_json, 3001, "/api/state")
+        vpn = pool.submit(wireguard_up)
         web = [pool.submit(http_up, port) for _, _, port in LOGIN_SERVICES]
         games = [pool.submit(listening, s["port"]) if s.get("installed") and s.get("port")
                  else None for s in servers]
@@ -239,6 +240,7 @@ def login_report(animate=False):
         system_units = systems.result()
         service_rows = [login_unit(label, user_units.get(name, {}), probe.result())
                         for (label, name, _), probe in zip(LOGIN_SERVICES, web)]
+        service_rows.append(login_unit("WireGuard VPN", system_units.get(WIREGUARD_UNIT, {}), vpn.result()))
 
         by_id = {bot["id"]: bot for bot in (bots.result() or {}).get("bots", [])}
         for bot_id, label in (("obama", "Obama bot"), ("waffle", "Waffle bot")):
@@ -325,6 +327,7 @@ def main():
          radio_detail(radio) if radio is not None else "localhost:3004")
     line("Phone + tunnel", service("phone-host.service", user=True), "systemd service")
     line("Home Assistant", "up" if http_up(8123) else "down", "http://localhost:8123")
+    line("WireGuard VPN", "up" if service(WIREGUARD_UNIT) == "up" and wireguard_up() else "down", "wg0")
     line("SSH", service("ssh.service"))
     line("Docker engine", service("docker.service"))
     print(style("  ├" + "─" * WIDTH + "┤", "36"))

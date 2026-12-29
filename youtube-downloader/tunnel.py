@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start TubeDrop and an email-protected Cloudflare Quick Tunnel."""
+"""Start the you.shantry.com downloader and an email-protected Cloudflare Quick Tunnel."""
 
 import argparse
 import os
@@ -19,13 +19,13 @@ LOCAL_URL = f"http://127.0.0.1:{PORT}"
 def app_ready():
     try:
         with urlopen(LOCAL_URL + "/", timeout=1) as response:
-            return response.status == 200 and b"TubeDrop" in response.read(4096)
+            return response.status == 200 and b'data-app="youtube-downloader"' in response.read(4096)
     except (URLError, TimeoutError):
         return False
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Start an email-protected Cloudflare tunnel for TubeDrop")
+    parser = argparse.ArgumentParser(description="Start an email-protected Cloudflare tunnel for you.shantry.com")
     parser.add_argument("--email", action="append", required=True,
                         help="Email allowed to open the tunnel; repeat for multiple people")
     args = parser.parse_args()
@@ -44,11 +44,11 @@ def main():
             if app_ready():
                 break
             if app.poll() is not None:
-                parser.error("TubeDrop failed to start")
+                parser.error("The downloader failed to start")
             time.sleep(0.25)
         else:
             app.terminate()
-            parser.error(f"TubeDrop did not become ready at {LOCAL_URL}; check the port")
+            parser.error(f"The downloader did not become ready at {LOCAL_URL}; check the port")
 
     cmd = [cloudflared, "tunnel", "--url", LOCAL_URL]
     for email in args.email:

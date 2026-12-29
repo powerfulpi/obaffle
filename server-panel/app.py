@@ -18,6 +18,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 import appearance
 import backups
+import metrics
 import notifications
 import obama
 import preload
@@ -61,16 +62,26 @@ def create_app(store=None):
     store = store or Store()
     bootstrap(store)
     manager = Manager(store)
+
+    def low_tps(server, tps):
+        notifications.enqueue(store, 'Low Minecraft TPS',
+                              f"{server['name']} has been below {metrics.TPS_LIMIT} TPS for "
+                              f"{metrics.TPS_DURATION // 60} minutes. Latest reading is {tps:.2f} TPS.", 'low-tps')
+
+    observations = metrics.Metrics(on_low_tps=low_tps)
     atm10_preload = preload.Preload()
     app = Flask(__name__, static_folder=None)
     app.config.update(SECRET_KEY=store.get('secret'), MAX_CONTENT_LENGTH=64 * 1024,
                       SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Strict',
                       SESSION_COOKIE_SECURE=PUBLIC_URL.startswith('https:'),
                       PERMANENT_SESSION_LIFETIME=timedelta(days=7))
-    app.extensions.update(store=store, manager=manager, atm10_preload=atm10_preload)
+    app.extensions.update(store=store, manager=manager, atm10_preload=atm10_preload, observations=observations)
     attempts = []
     login_lock = threading.Lock()
     updates_lock = threading.Lock()
+
+    def debug_mode():
+        return bool(store.get('minecraft_debug_mode', False))
 
     def control_guard(handler):
         @wraps(handler)
@@ -148,7 +159,7 @@ def create_app(store=None):
     @app.get('/api/session')
     def get_session():
         authenticated = bool(session.get('authenticated') and session.get('epoch', 0) == store.get('auth_epoch', 0))
-        return jsonify(authenticated=authenticated, csrf=session.get('csrf') if authenticated else None)
+        return jsonify(authenticated=authenticated, csrf=session.get('csrf') if authenticated else None, debug_mode=debug_mode() if authenticated else False)
 
     @app.post('/api/login')
     def login():
@@ -167,7 +178,7 @@ def create_app(store=None):
         session.update(authenticated=True, csrf=secrets.token_urlsafe(24), epoch=store.get('auth_epoch', 0))
         session.permanent = True
         store.event('login', 'Administrator signed in')
-        return jsonify(csrf=session['csrf'])
+        return jsonify(csrf=session['csrf'], debug_mode=debug_mode())
 
     @app.post('/api/logout')
     def logout():
@@ -176,6 +187,7 @@ def create_app(store=None):
 
     @app.get('/api/state')
     def state():
+        debugging = debug_mode()
         servers = []
         for original in store.get('servers', []):
             server = dict(original)
@@ -183,10 +195,12 @@ def create_app(store=None):
                 Path(server['directory']) / 'server-icon.png').is_file()
             if manager.install_missing(server):
                 server['status'] = 'install-missing'
+            elif debugging:
+                server['status'] = 'debug'
             else:
                 server['status'] = system.status(server) if server.get('installed') else 'not-installed'
             server['backup_mod'] = backups.bundled(server)
-            if server['id'] == 'atm10' and server.get('installed') and server['status'] != 'install-missing':
+            if not debugging and server['id'] == 'atm10' and server.get('installed') and server['status'] != 'install-missing':
                 server['preload'] = atm10_preload.snapshot(server)
             servers.append(server)
         watches = [dict(w, status=system.watch_status(w)) for w in store.get('watches', [])]
@@ -195,7 +209,7 @@ def create_app(store=None):
             release = {k: v for k, v in release.items() if k != 'download'}
         with store.connect() as db:
             pending = db.execute('SELECT COUNT(*) FROM deliveries').fetchone()[0]
-        return jsonify(servers=servers, watches=watches, jobs=store.jobs(), events=store.events(),
+        return jsonify(servers=servers, watches=watches, jobs=store.jobs(), events=store.events(), debug_mode=debugging,
                        backups=backups.listing(manager.backup_root, servers), release=release,
                        release_check=store.get('release_check', {}), notifications={
                            'public_key': notifications.public_key(store), 'subscribers': len(store.get('subscriptions', [])),
@@ -209,6 +223,8 @@ def create_app(store=None):
     @app.get('/api/servers/<server_id>/logs')
     def logs(server_id):
         server = manager.server(server_id)
+        if debug_mode():
+            return jsonify(output='')
         output = system.logs(server)
         installer = Path(server['directory']).parent / 'installer.log'
         if server.get('managed') and installer.exists():
@@ -217,9 +233,19 @@ def create_app(store=None):
                 output = '--- Latest installer output ---\n' + f.read().decode(errors='replace') + '\n\n--- Live server output ---\n' + output
         return jsonify(output=output)
 
+    @app.post('/api/servers/<server_id>/metrics')
+    @control_guard
+    def server_metrics(server_id):
+        server = manager.server(server_id)
+        if debug_mode() or not server.get('installed') or manager.install_missing(server):
+            return jsonify({})
+        return jsonify(observations.snapshot(server, allow_commands=not manager.active_job()))
+
     @app.post('/api/servers/<server_id>/action')
     def action(server_id):
         manager.server(server_id)
+        if debug_mode():
+            return jsonify(error='Server controls are disabled during debug mode. Contact Aiden.'), 403
         data = request.json
         action = data.get('action')
         if action in {'install', 'update', 'restore', 'stop', 'restart', 'backup'} and data.get('confirm') is not True:
@@ -231,6 +257,8 @@ def create_app(store=None):
     @app.post('/api/servers/<server_id>/command')
     @control_guard
     def command(server_id):
+        if debug_mode():
+            return jsonify(error='Server controls are disabled during debug mode. Contact Aiden.'), 403
         if manager.active_job():
             raise ValueError('Wait for the current operation to finish before sending a command.')
         command = request.json.get('command', '')
@@ -243,6 +271,8 @@ def create_app(store=None):
     @app.post('/api/servers/atm10/preload')
     @control_guard
     def start_preload():
+        if debug_mode():
+            return jsonify(error='Server controls are disabled during debug mode. Contact Aiden.'), 403
         if manager.active_job():
             raise ValueError('Wait for the current server operation to finish.')
         server = manager.server('atm10')
@@ -255,6 +285,8 @@ def create_app(store=None):
     @app.post('/api/servers/atm10/preload/pause')
     @control_guard
     def pause_preload():
+        if debug_mode():
+            return jsonify(error='Server controls are disabled during debug mode. Contact Aiden.'), 403
         if manager.active_job():
             raise ValueError('Wait for the current server operation to finish.')
         atm10_preload.pause(manager.server('atm10'))
@@ -263,6 +295,8 @@ def create_app(store=None):
 
     @app.post('/api/servers/<server_id>/reset-install')
     def reset_install(server_id):
+        if debug_mode():
+            return jsonify(error='Server controls are disabled during debug mode. Contact Aiden.'), 403
         if request.json.get('confirm') is not True:
             raise ValueError('Confirm the setup reset before continuing.')
         manager.reset_install(server_id)
@@ -346,6 +380,11 @@ def create_app(store=None):
     def watches():
         data = request.json
         operation = data.get('operation', 'add')
+        if operation in {'add', 'note'}:
+            note = data.get('note', '')
+            if not isinstance(note, str) or len(note) > 1000:
+                raise ValueError('Enter a note of up to 1,000 characters.')
+            note = note.strip()
         if operation == 'add':
             kind, scope, value = data.get('kind'), data.get('scope', 'user'), str(data.get('value', '')).strip()
             if kind not in {'service', 'process'} or scope not in {'user', 'system'} or not value or len(value) > 500:
@@ -353,19 +392,22 @@ def create_app(store=None):
             if kind == 'service' and not re.fullmatch(r'[a-zA-Z0-9@_.:-]+\.service', value):
                 raise ValueError('Enter a service name ending in .service.')
             watch = {'id': secrets.token_hex(6), 'kind': kind, 'scope': scope, 'value': value,
-                     'name': str(data.get('name') or value)[:120], 'muted_until': 0}
+                     'name': str(data.get('name') or value)[:120], 'muted_until': 0, 'note': note}
             def add(items):
                 if any((w['kind'], w['scope'], w['value']) == (kind, scope, value) for w in items):
                     raise ValueError('This target is already being watched.')
                 return items + [watch]
             store.mutate('watches', [], add)
-        elif operation in {'remove', 'mute', 'unmute'}:
+        elif operation in {'remove', 'mute', 'unmute', 'note'}:
             def change(items):
                 for item in items:
                     if item['id'] == data.get('id'):
                         if operation == 'remove':
                             return [w for w in items if w['id'] != item['id']]
-                        item['muted_until'] = time.time() + 3600 if operation == 'mute' else 0
+                        if operation == 'note':
+                            item['note'] = note
+                        else:
+                            item['muted_until'] = time.time() + 3600 if operation == 'mute' else 0
                         return items
                 raise ValueError('Unknown watch.')
             store.mutate('watches', [], change)
@@ -458,6 +500,20 @@ def monitor_once(store, manager):
     store.put('watch_states', {k: v for k, v in states.items() if k in keep})
 
 
+def monitor_tps(app):
+    store, manager = app.extensions['store'], app.extensions['manager']
+    observations = app.extensions['observations']
+    with manager.control_lock:
+        if store.get('minecraft_debug_mode', False) or manager.active_job():
+            observations.samples.clear()
+            return
+        for server in store.get('servers', []):
+            if not server.get('installed') or manager.install_missing(server):
+                observations.samples.pop(server['id'], None)
+                continue
+            observations.snapshot(server, allow_commands=True, background=True)
+
+
 def background(app):
     store, manager = app.extensions['store'], app.extensions['manager']
     # Old jobs are explicitly marked interrupted, never replayed across restarts.
@@ -482,12 +538,15 @@ def background(app):
             time.sleep(interval)
 
     def pause_preload_for_players():
+        if store.get('minecraft_debug_mode', False):
+            return
         server = manager.server('atm10')
         if server.get('installed') and Path(server['socket']).is_socket():
             app.extensions['atm10_preload'].pause_for_players(server)
 
     threading.Thread(target=loop, args=(pause_preload_for_players, .25), daemon=True).start()
     threading.Thread(target=loop, args=(lambda: monitor_once(store, manager), 15), daemon=True).start()
+    threading.Thread(target=loop, args=(lambda: monitor_tps(app), metrics.QUERY_INTERVAL), daemon=True).start()
     threading.Thread(target=loop, args=(lambda: notifications.deliver(store, PUBLIC_URL), 5), daemon=True).start()
     threading.Thread(target=loop, args=(manager.check_updates, 6 * 3600), daemon=True).start()
 

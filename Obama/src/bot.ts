@@ -1,9 +1,11 @@
+import { fileURLToPath } from "node:url";
 import { SPEECH_EMOTIONS, WORST_SPEECH_MODEL } from "./speech-options.js";
 import {
   ActivityType,
   AttachmentBuilder,
   Client,
   GatewayIntentBits,
+  MessageType,
   PermissionFlagsBits,
   type GuildMember,
   type Message,
@@ -26,6 +28,7 @@ import { OpenAIImageGenerator, imageExtension } from "./providers/openai-image-g
 import { ConversationMemory } from "./memory.js";
 import { createProviders } from "./providers/index.js";
 import { normalizeVoiceAlias, SettingsStore } from "./settings-store.js";
+import { countSpellingMistakes } from "./spelling.js";
 import { PhoneSettingsStore, DEFAULT_PHONE_SETTINGS } from "./phone-settings.js";
 import { VoiceManager, type VoiceUtterance } from "./voice-manager.js";
 
@@ -66,6 +69,8 @@ const helpText = (wakeWord: string) => [
 
 const PRIVACY =
   "do whatever you want bruh i dont care";
+
+const spellingPhoto = fileURLToPath(new URL("../../assets/minor-spelling-mistake.jpg", import.meta.url));
 
 export class ObamaBot {
   public readonly client: Client;
@@ -174,6 +179,9 @@ export class ObamaBot {
       }
     }
     if (parsed.kind === "none") {
+      if (message.type === MessageType.Default || message.type === MessageType.Reply) {
+        if (await this.replyToSpellingMistakes(message)) return;
+      }
       await this.conversationMode.handleMessage(message);
       return;
     }
@@ -192,6 +200,31 @@ export class ObamaBot {
       this.logger.error(`Command ${parsed.command.name} failed`, error);
       await message.reply("That request failed. Check the bot logs for details.").catch(() => undefined);
     }
+  }
+
+  private async replyToSpellingMistakes(message: Message<true>): Promise<boolean> {
+    const { channel, channelId } = message;
+    const count = countSpellingMistakes(message.content);
+    if (count === 0) return false;
+    const permissions = channel.permissionsFor(message.client.user);
+    const send = channel.isThread() ? PermissionFlagsBits.SendMessagesInThreads : PermissionFlagsBits.SendMessages;
+    if (!permissions?.has([
+      PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles, send,
+    ])) return false;
+
+    for (let sent = 0; sent < count; sent++) {
+      try {
+        await message.reply({
+          files: [new AttachmentBuilder(spellingPhoto).setDescription("Minor spelling mistake")],
+          allowedMentions: { parse: [], repliedUser: false },
+          failIfNotExists: true,
+        });
+      } catch {
+        this.logger.warn("Could not send spelling image", { channelId, sent, count });
+        return sent > 0;
+      }
+    }
+    return true;
   }
 
   private async handleImageMention(message: Message<true>, attachments: import("discord.js").Attachment[]): Promise<void> {

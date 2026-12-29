@@ -43,6 +43,43 @@ export const questionSets = [
       { type: "multiple", question: "Who composed the music for The Nutcracker ballet?", options: ["Mozart", "Beethoven", "Tchaikovsky", "Vivaldi"], answer: 2 },
       { type: "multiple", question: "What brings Frosty the Snowman to life in the song?", options: ["A scarf", "A magic hat", "A snowflake", "A bell"], answer: 1 }
     ]
+  },
+  {
+    id: "smith-family-christmas",
+    title: "Smith Family Christmas Trivia",
+    description: "Christmas movies, music, traditions, and festive facts for the whole family.",
+    questions: [
+      { type: "multiple", question: "Which state has provided the most official White House Christmas trees?", options: ["Washington State", "Michigan", "Oregon", "North Carolina"], answer: 3 },
+      { type: "multiple", question: "Approximately how many lights does the Rockefeller Center Christmas tree have?", options: ["20,000", "70,000", "50,000", "100,000"], answer: 2 },
+      { type: "multiple", question: "What is the 2026 White House Christmas decoration theme?", options: ["Fostering the Future", "America in Bloom", "A Season of Peace and Light", "The Gift of the Holidays"], answer: 1 },
+      { type: "multiple", question: "According to NORAD's usual route, which of these countries does Santa visit first?", options: ["Greenland", "China", "New Zealand", "Japan"], answer: 2 },
+      { type: "multiple", question: "What city was Jesus born in?", options: ["Jerusalem", "Winston-Salem", "Jericho", "Bethlehem"], answer: 3 },
+      { type: "multiple", question: "What gifts did the wise men bring Jesus?", options: ["Gold, Silver, and Bronze", "Bread, Wine, and Oil", "Gold, Frankincense, and Myrrh", "Silver, Spices, and Gold"], answer: 2 },
+      { type: "multiple", question: "Which plant is traditionally known as the Christmas flower?", options: ["Amaryllis", "Christmas Cactus", "Holly and Mistletoe", "Poinsettia"], answer: 3 },
+      { type: "boolean", question: "Some hospitals ban poinsettias because of latex allergies.", options: ["True", "False"], answer: 0 },
+      { type: "multiple", question: "In The Twelve Days of Christmas, how many total gifts are given if you count every repeated gift?", options: ["78", "144", "364", "412"], answer: 2 },
+      { type: "multiple", question: "What is the best-selling Christmas single of all time?", options: ["White Christmas", "Jingle Bells", "All I Want for Christmas Is You", "Feliz Navidad"], answer: 0 },
+      { type: "multiple", question: "In Home Alone, what is Kevin's last name?", options: ["Smith", "Murphy", "McCallister", "Anderson"], answer: 2 },
+      { type: "multiple", question: "Where does Kevin travel in Home Alone 2?", options: ["Boston", "Chicago", "New York", "Orlando"], answer: 2 },
+      { type: "multiple", question: "What are the burglars originally called in Home Alone?", options: ["Sticky Bandits", "Wet Bandits", "Christmas Bandits", "Sneaky Bandits"], answer: 1 },
+      { type: "multiple", question: "Who plays the Grinch in the 2000 movie?", options: ["Tim Allen", "Adam Sandler", "Jim Carrey", "Will Ferrell"], answer: 2 },
+      { type: "multiple", question: "How many sizes does the Grinch's heart grow?", options: ["Two", "Three", "Four", "Five"], answer: 1 },
+      { type: "multiple", question: "What department store does Buddy work in?", options: ["Macy's", "Bloomingdale's", "Gimbels", "Sears"], answer: 2 },
+      { type: "multiple", question: "Who plays Buddy the Elf?", options: ["Ben Stiller", "Will Ferrell", "Steve Carell", "Jim Carrey"], answer: 1 },
+      { type: "multiple", question: "What does Clark receive instead of a Christmas bonus?", options: ["Fruitcake", "Socks", "Jelly of the Month Club membership", "Gift card"], answer: 2 },
+      { type: "multiple", question: "What animal jumps out of the Christmas tree in Christmas Vacation?", options: ["Cat", "Raccoon", "Squirrel", "Bird"], answer: 2 },
+      { type: "multiple", question: "What is the first gift of Christmas in The Polar Express?", options: ["Train", "Teddy bear", "Silver bell", "Ornament"], answer: 2 },
+      { type: "multiple", question: "Who is George Bailey's guardian angel in It's a Wonderful Life?", options: ["Gabriel", "Michael", "Clarence", "Joseph"], answer: 2 },
+      { type: "multiple", question: "Who is the Pumpkin King in The Nightmare Before Christmas?", options: ["Oogie Boogie", "Jack Skellington", "Santa", "Zero"], answer: 1 },
+      { type: "multiple", question: "In what year did Christmas become a U.S. federal holiday?", options: ["1776", "1820", "1870", "1901"], answer: 2 },
+      { type: "multiple", question: "Where are poinsettias native?", options: ["Canada", "England", "Mexico and Central America", "Germany"], answer: 2 },
+      { type: "multiple", question: "What is the shortest day of the year in the Northern Hemisphere called?", options: ["Equinox", "Winter solstice", "Polar day", "Winter eclipse"], answer: 1 },
+      { type: "multiple", question: "How many sides does a typical snowflake have?", options: ["4", "5", "6", "8"], answer: 2 },
+      { type: "multiple", question: "What was the original title of Jingle Bells?", options: ["Christmas Bells", "One Horse Open Sleigh", "Winter Ride", "Sleigh Bells"], answer: 1 },
+      { type: "multiple", question: "Who wrote A Christmas Carol?", options: ["Mark Twain", "Charles Dickens", "Dr. Seuss", "William Shakespeare"], answer: 1 },
+      { type: "multiple", question: "What ballet features the Sugar Plum Fairy?", options: ["Swan Lake", "Sleeping Beauty", "The Nutcracker", "Cinderella"], answer: 2 },
+      { type: "multiple", question: "What is the traditional main ingredient in marzipan?", options: ["Peanuts", "Walnuts", "Almonds", "Pecans"], answer: 2 }
+    ]
   }
 ];
 

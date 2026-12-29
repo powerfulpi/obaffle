@@ -1,0 +1,10 @@
+[Unit]
+Description=Check completed media downloads for malware
+
+[Timer]
+OnStartupSec=1min
+OnUnitInactiveSec=30s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

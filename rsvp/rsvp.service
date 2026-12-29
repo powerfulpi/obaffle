@@ -6,6 +6,7 @@ After=network-online.target
 Type=simple
 WorkingDirectory=/home/aidensmith/obaffle
 Environment=RSVP_PUBLIC_URL=https://rsvp.shantry.com
+EnvironmentFile=-/home/aidensmith/obaffle/rsvp/data/mail.env
 ExecStart=/usr/bin/python3 /home/aidensmith/obaffle/rsvp/app.py
 Restart=on-failure
 RestartSec=3

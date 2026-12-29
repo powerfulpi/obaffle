@@ -2,6 +2,8 @@
 
 A small RSVP server styled with Simple.css. The home page has no admin link. Admins create invitations at `/admin`; each invitation gets a unique guest link. The admin page also links to an editor for each invitation's title, link, date, time zone, location, details, and images. Editing keeps existing acceptances. Guest acceptances are stored in SQLite and listed on the admin page; admins can remove individual acceptances there.
 
+The public homepage accepts Shantry’s title-on-black arrival handoff using the shared static assets. Its content security policy permits those assets; guest invitations and the admin area retain their original policy. See the [shared arrival animation guide](../README.md#shared-shantry-arrival-animation).
+
 ## Run
 
 ```sh
@@ -29,6 +31,8 @@ RSVP_SMTP_PASSWORD=re_your_api_key_here
 EOF
 chmod 600 /home/aidensmith/obaffle/rsvp/data/mail.env
 ```
+
+To send RSVP confirmation emails from the same timer, set `RSVP_CONFIRM_EMAIL=1` in `mail.env` and reload/restart the RSVP service. The email field then explains that the optional address is used for confirmation. New responses with an email receive one confirmation per event and address on the next timer check. The existing reminder checkbox controls subsequent event reminders. To use Drop’s sender, set `RSVP_FROM_EMAIL=mailbot@shantry.com` and `RSVP_FROM_NAME=Drop` in `mail.env`.
 
 The defaults are `RSVP_SMTP_HOST=smtp.resend.com`, `RSVP_SMTP_PORT=465`, `RSVP_SMTP_USER=resend`, `RSVP_FROM_EMAIL=jedediah@shantry.com`, and `RSVP_FROM_NAME=Jedediah`. Set any of those in `mail.env` to use another SMTP provider or sender. The private file is under `rsvp/data/`, which is kept out of Git. The service does not attempt delivery until `RSVP_SMTP_PASSWORD` is configured. `jedediah@shantry.com` can be a send-only address; set up an inbound route separately if you want guest replies.
 
@@ -58,3 +62,7 @@ systemctl --user enable --now rsvp.service
 ```
 
 In Cloudflare Zero Trust, add a **Published application** route to the existing remotely managed `obama-phone` tunnel: hostname `rsvp.shantry.com`, service type **HTTP**, service URL `http://127.0.0.1:3007`. No separate tunnel process or inbound firewall port is needed. The public page is `https://rsvp.shantry.com/`; the unlinked, password-protected admin page is `https://rsvp.shantry.com/admin`.
+
+## Public policies
+
+The RSVP homepage and invitation form link to the [guest privacy notice](https://shantry.com/privacy/index.html#rsvp). The invitation form tells guests that the organizer can see their name and optional email.

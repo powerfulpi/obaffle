@@ -12,7 +12,7 @@ import threading
 WEBSITES = (
     ("RadiObama", "radio.shantry.com"),
     ("Drop Zone", "drop.shantry.com"),
-    ("TubeDrop", "you.shantry.com"),
+    ("you", "you.shantry.com"),
     ("Trivia", "trivia.shantry.com"),
     ("RSVP", "rsvp.shantry.com"),
     ("Castle Chess", "chess.shantry.com"),

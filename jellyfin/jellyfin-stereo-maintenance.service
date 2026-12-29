@@ -1,0 +1,12 @@
+[Unit]
+Description=Jellyfin AAC-LC stereo compatibility maintenance
+ConditionPathIsMountPoint=/srv2
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/obaffle/jellyfin
+ExecStart=/usr/bin/flock -n -E 0 %h/.cache/jellyfin-stereo-compat.lock /usr/bin/python3 %h/obaffle/jellyfin/stereo_compat.py --apply --jobs 2 --refresh
+Nice=10
+CPUWeight=30
+IOWeight=30
+TimeoutStartSec=infinity

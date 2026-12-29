@@ -25,9 +25,14 @@ ROOT = Path(__file__).resolve().parent
 OUTPUT = Path(os.environ.get("YTDL_OUTPUT", str(Path.home() / "Downloads" / "YouTube"))).expanduser().resolve()
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("YTDL_PORT", "8765"))
-PASSWORD = os.environ.get("YTDL_PASSWORD", "")
+PASSWORD = os.environ.get("YTDL_ADMIN_PASSWORD", "")
+ADMIN = OUTPUT / "admin"
+TEMP = OUTPUT / ".temporary"
+LIFETIME = 3600
+MAX_GUEST_JOBS = 4
 JOBS = {}
-LOCK = threading.Lock()
+# Job visibility checks can re-enter the lock to validate the admin session.
+LOCK = threading.RLock()
 SESSIONS = {}
 FAILURES = {}
 ALLOWED = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"}
@@ -48,9 +53,9 @@ def valid_url(value):
 def command(job):
     executable = [sys.executable, "-m", "yt_dlp"] if importlib.util.find_spec("yt_dlp") else ["yt-dlp"]
     args = executable + ["--newline", "--progress", "--no-simulate", "--ignore-errors", "--no-overwrites", "--windows-filenames",
-            "--restrict-filenames", "--embed-metadata", "--print", "before_dl:TUBEDROP_ID:%(id)s",
-            "--print", "after_move:TUBEDROP_FILE:%(id)s:%(filepath)s",
-            "--paths", str(OUTPUT), "--output", "%(playlist_title|Singles)s/%(playlist_index|00)s - %(title).180B [%(id)s].%(ext)s"]
+            "--restrict-filenames", "--embed-metadata", "--print", "before_dl:YOU_ID:%(id)s",
+            "--print", "after_move:YOU_FILE:%(id)s:%(filepath)s",
+            "--paths", str(job["directory"]), "--output", "%(playlist_title|Singles)s/%(playlist_index|00)s - %(title).180B [%(id)s].%(ext)s"]
     if not job["playlist"]:
         args.append("--no-playlist")
     if job["format"] == "mp3":
@@ -63,27 +68,33 @@ def command(job):
 
 
 def run_job(job):
+    directory = job["directory"]
     with LOCK:
+        if job["cancelled"]:
+            job["finished"] = time.time()
+            return
         job["status"] = "running"
     try:
-        OUTPUT.mkdir(parents=True, exist_ok=True)
+        directory.mkdir(parents=True, exist_ok=True)
         proc = subprocess.Popen(command(job), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, errors="replace", bufsize=1, start_new_session=True)
         with LOCK:
             job["process"] = proc
+            if job["cancelled"]:
+                os.killpg(proc.pid, signal.SIGTERM)
         for line in proc.stdout:
             line = line.strip()
             if line:
                 with LOCK:
                     job["log"].append(line[-500:])
-                    if line.startswith("TUBEDROP_ID:"):
-                        job["ids"].add(line[len("TUBEDROP_ID:"):])
-                    if line.startswith("TUBEDROP_FILE:"):
-                        item_id, _, filename = line[len("TUBEDROP_FILE:"):].partition(":")
+                    if line.startswith("YOU_ID:"):
+                        job["ids"].add(line[len("YOU_ID:"):])
+                    if line.startswith("YOU_FILE:"):
+                        item_id, _, filename = line[len("YOU_FILE:"):].partition(":")
                         job["reported_ids"].add(item_id)
                         path = Path(filename).resolve()
-                        if path.is_relative_to(OUTPUT) and path.is_file() and path.suffix.lower() == "." + job["format"]:
-                            job["files"].append(str(path.relative_to(OUTPUT)))
+                        if path.is_relative_to(directory) and path.is_file() and path.suffix.lower() == "." + job["format"]:
+                            job["files"].append(str(path.relative_to(directory)))
                     match = re.search(r"\[download\]\s+([\d.]+)%", line)
                     if match:
                         job["progress"] = float(match.group(1))
@@ -91,23 +102,28 @@ def run_job(job):
                         job["current"] = line.partition(": ")[2]
         code = proc.wait()
         with LOCK:
-            for path in OUTPUT.rglob(f"*.{job['format']}"):
-                if (path.is_file() and path.resolve().is_relative_to(OUTPUT)
+            for path in directory.rglob(f"*.{job['format']}"):
+                if (path.is_file() and path.resolve().is_relative_to(directory)
                         and any(path.name.endswith(f"[{item_id}].{job['format']}") for item_id in job["ids"] - job["reported_ids"])):
-                    job["files"].append(str(path.relative_to(OUTPUT)))
+                    job["files"].append(str(path.relative_to(directory)))
             job["files"] = list(dict.fromkeys(job["files"]))
             job["status"] = "cancelled" if job["cancelled"] else ("done" if code == 0 and job["files"] else "error")
             job["process"] = None
+            job["finished"] = time.time()
     except Exception as exc:
         with LOCK:
             job["status"] = "error"
             job["log"].append(str(exc))
+            job["finished"] = time.time()
+    finally:
+        if not job["admin"] and job["status"] != "done":
+            shutil.rmtree(directory, ignore_errors=True)
 
 
 class Handler(BaseHTTPRequestHandler):
     def authorized(self):
         if not PASSWORD:
-            return True
+            return False
         try:
             cookie = SimpleCookie(self.headers.get("Cookie", ""))
             token = cookie["tubedrop_session"].value
@@ -126,12 +142,31 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         return True
 
+    def guest(self):
+        try:
+            token = SimpleCookie(self.headers.get("Cookie", ""))["tubedrop_guest"].value
+            if re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
+                return token
+        except (KeyError, ValueError):
+            pass
+        return None
+
+    def visible(self, job, admin=False):
+        return job and (self.authorized() and job["admin"] if admin else
+                        not job["admin"] and job["owner"] == self.guest() and self.guest() is not None)
+
+    def admin_request(self):
+        return self.headers.get("X-TubeDrop-Admin") == "1" and self.authorized()
+
     def send_page(self, filename):
         body = (ROOT / filename).read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "private, no-store")
+        if filename == "index.html" and not self.guest():
+            secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
+            self.send_header("Set-Cookie", f"tubedrop_guest={secrets.token_urlsafe(32)}; HttpOnly; SameSite=Strict; Path=/{secure}")
         self.end_headers()
         self.wfile.write(body)
 
@@ -146,50 +181,66 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/":
+            return self.send_page("index.html")
+        if self.path in ("/admin", "/admin/"):
             return self.send_page("index.html" if self.authorized() else "login.html")
-        if self.require_auth():
-            return
         if self.path == "/api/session":
-            self.send_json(200, {"authenticated": True})
+            self.send_json(200, {"authenticated": self.authorized()})
         elif self.path == "/api/jobs":
             with LOCK:
                 jobs = [{k: (list(v) if k == "log" else v) for k, v in job.items()
-                         if k not in ("process", "ids", "reported_ids")} for job in reversed(list(JOBS.values()))]
-            self.send_json(200, {"jobs": jobs, "output": str(OUTPUT),
+                         if k not in ("process", "ids", "reported_ids", "owner", "directory", "admin")} for job in reversed(list(JOBS.values())) if self.visible(job, self.admin_request())]
+            self.send_json(200, {"jobs": jobs, "output": "Admin library" if self.admin_request() else "Temporary downloads",
                                  "ready": downloader_available() and shutil.which("ffmpeg") is not None})
         elif self.path == "/api/files":
+            if self.require_auth():
+                return
             files = []
-            if OUTPUT.exists():
-                for path in OUTPUT.rglob("*"):
-                    if path.is_file() and path.resolve().is_relative_to(OUTPUT) and path.suffix.lower() in (".mp3", ".mp4"):
+            if ADMIN.exists():
+                for path in ADMIN.rglob("*"):
+                    if path.is_file() and path.resolve().is_relative_to(ADMIN) and path.suffix.lower() in (".mp3", ".mp4"):
                         stat = path.stat()
-                        files.append({"name": str(path.relative_to(OUTPUT)), "size": stat.st_size,
+                        files.append({"name": str(path.relative_to(ADMIN)), "size": stat.st_size,
                                       "modified": stat.st_mtime})
             files.sort(key=lambda item: item["modified"], reverse=True)
-            self.send_json(200, {"files": files[:200]})
+            self.send_json(200, {"files": files})
         elif self.path.startswith("/api/jobs/") and self.path.endswith("/zip"):
             job_id = self.path[len("/api/jobs/"):-len("/zip")]
             with LOCK:
                 job = JOBS.get(job_id)
-                names = list(job["files"]) if job and job["status"] == "done" else []
-            paths = [(OUTPUT / name).resolve() for name in names]
-            paths = [p for p in paths if p.is_relative_to(OUTPUT) and p.is_file() and p.suffix.lower() in (".mp3", ".mp4")]
+                names = list(job["files"]) if (self.visible(job, True) or self.visible(job)) and job["status"] == "done" else []
+            directory = job["directory"] if names else TEMP
+            paths = [(directory / name).resolve() for name in names]
+            paths = [p for p in paths if p.is_relative_to(directory) and p.is_file() and p.suffix.lower() in (".mp3", ".mp4")]
             if not paths:
                 return self.send_error(404)
             self.send_response(200)
             self.send_header("Content-Type", "application/zip")
-            self.send_header("Content-Disposition", f'attachment; filename="TubeDrop-{job_id[:8]}.zip"')
+            self.send_header("Content-Disposition", f'attachment; filename="you-{job_id[:8]}.zip"')
             self.send_header("Cache-Control", "private, no-store")
             self.end_headers()
             try:
                 with zipfile.ZipFile(self.wfile, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as archive:
                     for path in paths:
-                        archive.write(path, arcname=str(path.relative_to(OUTPUT)))
+                        archive.write(path, arcname=str(path.relative_to(directory)))
             except (BrokenPipeError, ConnectionResetError):
                 pass
-        elif self.path.startswith("/files/"):
-            path = (OUTPUT / unquote(self.path[len("/files/"):].split("?", 1)[0])).resolve()
-            if not path.is_relative_to(OUTPUT) or not path.is_file() or path.suffix.lower() not in (".mp3", ".mp4"):
+        elif self.path.startswith("/files/") or self.path.startswith("/temporary/"):
+            if self.path.startswith("/files/"):
+                if self.require_auth():
+                    return
+                directory = ADMIN
+                name = unquote(self.path[len("/files/"):].split("?", 1)[0])
+            else:
+                job_id, _, name = self.path[len("/temporary/"):].split("?", 1)[0].partition("/")
+                name = unquote(name)
+                with LOCK:
+                    job = JOBS.get(job_id)
+                    if not self.visible(job) or job["status"] != "done" or name not in job["files"]:
+                        return self.send_error(404)
+                    directory = job["directory"]
+            path = (directory / name).resolve()
+            if not path.is_relative_to(directory) or not path.is_file() or path.suffix.lower() not in (".mp3", ".mp4"):
                 return self.send_error(404)
             self.send_response(200)
             self.send_header("Content-Type", "audio/mpeg" if path.suffix.lower() == ".mp3" else "video/mp4")
@@ -203,6 +254,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
+        if self.headers.get("Sec-Fetch-Site") == "cross-site":
+            return self.send_error(403)
         if self.path == "/api/login":
             try:
                 size = int(self.headers.get("Content-Length", "0"))
@@ -237,8 +290,6 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if self.require_auth():
-            return
         if self.path == "/api/logout":
             cookie = SimpleCookie(self.headers.get("Cookie", ""))
             with LOCK:
@@ -264,7 +315,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/cancel":
             with LOCK:
                 job = JOBS.get(data.get("id"))
-                if not job or job["status"] not in ("running", "queued"):
+                if not self.visible(job, self.admin_request()) or job["status"] not in ("running", "queued"):
                     return self.send_json(404, {"error": "Active job not found"})
                 job["cancelled"] = True
                 proc = job["process"]
@@ -280,15 +331,40 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(400, {"error": "Check the YouTube URL, format, and quality"})
         if not downloader_available() or not shutil.which("ffmpeg"):
             return self.send_json(503, {"error": "Install yt-dlp and FFmpeg first; see README.md"})
-        job = {"id": uuid.uuid4().hex, "url": url, "format": fmt, "quality": quality,
+        admin = self.admin_request()
+        guest = self.guest()
+        if not admin and not guest:
+            return self.send_json(403, {"error": "Reload the website to start a download."})
+        job_id = uuid.uuid4().hex
+        job = {"id": job_id, "owner": guest, "admin": admin, "directory": ADMIN if admin else TEMP / job_id, "finished": None, "url": url, "format": fmt, "quality": quality,
                "playlist": data.get("playlist") is True, "status": "queued", "progress": 0,
                "current": "", "log": deque(maxlen=80), "files": [], "ids": set(), "reported_ids": set(), "cancelled": False, "process": None}
         with LOCK:
+            if not admin and sum(not j["admin"] and j["status"] in ("queued", "running") for j in JOBS.values()) >= MAX_GUEST_JOBS:
+                return self.send_json(429, {"error": "The downloader is busy. Try again shortly."})
             JOBS[job["id"]] = job
         threading.Thread(target=run_job, args=(job,), daemon=True).start()
         self.send_json(201, {"id": job["id"]})
 
 
+def cleanup():
+    while True:
+        time.sleep(30)
+        cutoff = time.time() - LIFETIME
+        with LOCK:
+            expired = [job for job in JOBS.values() if job["finished"] and job["finished"] < cutoff]
+            for job in expired:
+                JOBS.pop(job["id"], None)
+        for job in expired:
+            if not job["admin"]:
+                shutil.rmtree(job["directory"], ignore_errors=True)
+
+
 if __name__ == "__main__":
+    ADMIN.mkdir(parents=True, exist_ok=True)
+    if TEMP.exists():
+        shutil.rmtree(TEMP)
+    TEMP.mkdir(parents=True, exist_ok=True)
+    threading.Thread(target=cleanup, daemon=True).start()
     print(f"Open http://{HOST}:{PORT} — downloads: {OUTPUT}")
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

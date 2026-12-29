@@ -5,14 +5,35 @@ Put audio you have permission to stream in `radio/music/`. The player is at
 hears the same track. The player ranks matching songs and artists as you type; requesting a result puts it next in the queue (up to 20
 requests). Files added while running appear automatically.
 
+The listener page in `index.html` sizes the live track title to the available
+space. The dial shows elapsed broadcast time from the public `/status` field
+`since`. It is independent of local playback and HLS buffering. Reduced motion
+disables the continuous sweep and track entrance. Expand Audio controls during
+playback to use the browser's native player.
+
+`/#history` shows the last five songs by default. `/#requests` opens library
+search in the same space. Switching views keeps playback and search text
+intact. Station info and the theme switch are in the masthead. Dark is the
+default and the browser remembers the choice. The footer discloses the
+synthetic host voice.
+
+The public `/status` response includes `recent`, an array of song labels newest
+first from the station's in-memory playback history. This list starts empty
+after a restart. It is shared across listeners and contains no listener data.
+The listener count reflects stream connections, including the HLS encoder.
+The server reads the page from disk per request. Listener page edits
+need no restart. Changes to `server.py` require restarting
+`radio.service`, which interrupts playback and clears pending requests.
+
+The public listener page accepts Shantry’s title-on-black arrival handoff using the shared static assets. See the [shared arrival animation guide](../README.md#shared-shantry-arrival-animation).
+
 Organize music under `music/morning/`, `music/daytime/`, and `music/night/` to use
 the default local-time schedule in `schedule.json`. The server falls back to all
 music when the current folder is empty. Edit the JSON to change hours or folders.
 The schedule is read before every song. Put short audio clips in `announcements/`
 to play one between songs about every 30 minutes.
 
-When no listener request is waiting, the station chooses a random song outside
-the recent rotation. Requests always take priority.
+Each pool has its own randomized playback round. Every enabled song is selected once before the next round starts, with uniform random selection from the remaining tracks using the operating system’s randomness source. Shuffle progress survives restarts. New enabled tracks join the current round, and disabled tracks are excluded. The Main pool prefers the scheduled folder when an unplayed song is available there. Listener requests take priority for songs still available in the round. A manually skipped selection counts toward the round.
 
 ## AI radio host
 
@@ -35,7 +56,7 @@ uses the same `AI_PROVIDER`, model, and
 is set in `radio.service`. The radio currently uses its own voice ID. These
 breaks incur provider usage.
 
-The site identifies Obama as an AI voice. The script tells the model not to claim
+The listener page discloses that host segments use a synthetic voice. The script tells the model not to claim
 to be Barack Obama. Only use a voice you have permission to use.
 
 The next song fades in under the final six seconds (or less for a short callout)
@@ -67,14 +88,14 @@ Off songs are removed from automatic selection and the public request list;
 queued requests for them are cleared. New imports start on. Song switches are
 saved alongside the announcement setting and survive restarts.
 
-Use **Active song pool** to switch between the main library and **Education**.
-Place Education audio in `radio/music/education/`; all other music folders belong
+Use **Active song pool** to switch between the **SoulSync library**, main library and **Education**. The SoulSync pool reads the active SoulSync Transfer library through the `radio/music/soulsync` symlink (on this host, `~/SoulSync/Transfer`). Songs are discovered automatically without duplicating the audio files. It is the active pool on this host. The physical radio music and announcements folders are `/srv2/MediaArchive/Radio/Music` and `/srv2/MediaArchive/Radio/Announcements`. The existing `radio/music` and `radio/announcements` paths are symlinks to these folders.
+Place Education audio in `radio/music/education/`; other music folders outside the SoulSync link belong
 to Main. Only the active pool is used for automatic picks and public requests.
 The current song finishes when you switch, and queued requests from the previous
-pool are cleared. The chosen pool survives restarts. If Education has no songs,
-playback waits until files are added or Main is selected again. The song library
-shows both pools and can be filtered by pool; its **All on/off** buttons affect
-both pools.
+pool are cleared. The chosen pool survives restarts. If the active pool has no songs,
+playback waits until files are added or another pool is selected. The song library
+shows all pools and can be filtered by pool; its **All on/off** buttons affect
+all pools.
 
 The Cartesia voice ID can be changed in the admin panel without restarting the
 station. The saved ID is used for the next generated callout and for off-air
@@ -143,3 +164,7 @@ or `journalctl --user -u radio-education-import.service -f`. The matching timer
 resumes the import every two hours, with a cap of 100 new downloads per run. If
 YouTube challenges the server, the current run pauses immediately. The service
 does not change which pool is active.
+
+## Public policies
+
+The listener footer links to the [RadiObama privacy notice](https://shantry.com/privacy/index.html#radiobama) and [terms](https://shantry.com/terms/index.html#radiobama).

@@ -137,10 +137,10 @@ test("questions and options must fit the phone layout", () => {
   }]), /too long for phone screens/);
 });
 
-test("all three themes have valid multiple-choice and true-or-false questions", () => {
-  assert.deepEqual(questionSets.map(set => set.id), ["starter", "thanksgiving", "christmas"]);
+test("all ready-made sets have valid questions", () => {
+  assert.deepEqual(questionSets.map(set => set.id), ["starter", "thanksgiving", "christmas", "smith-family-christmas"]);
   for (const set of questionSets) {
-    assert.equal(validateQuestions(set.questions).length, 8);
+    assert.equal(validateQuestions(set.questions).length, set.id === "smith-family-christmas" ? 30 : 8);
     assert.ok(set.questions.some(question => question.type === "boolean"));
     assert.ok(set.questions.some(question => question.type === "multiple"));
   }

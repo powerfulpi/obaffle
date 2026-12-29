@@ -25,22 +25,44 @@
       <span class="icon" aria-hidden="true">♫</span><span class="arrow" aria-hidden="true">↗</span>
       <strong>Music Assistant</strong>
     </a>
-    <button class="card sync" type="button" id="soul">
+    <a class="card sync" href="https://192.168.1.222:8008">
       <span class="icon" aria-hidden="true">⇄</span><span class="arrow" aria-hidden="true">↗</span>
       <strong>SoulSync</strong>
-    </button>
+    </a>
     <a class="card panel" href="https://panel.shantry.com">
       <span class="icon" aria-hidden="true">▤</span><span class="arrow" aria-hidden="true">↗</span>
       <strong>Server Panel</strong>
     </a>
+    <a class="card paperless" href="http://192.168.1.222:8011">
+      <span class="icon" aria-hidden="true">▧</span><span class="arrow" aria-hidden="true">↗</span>
+      <strong>Paperless-ngx</strong>
+    </a>
+    <a class="card mealie" href="http://192.168.1.222:9925">
+      <span class="icon" aria-hidden="true">♨</span><span class="arrow" aria-hidden="true">↗</span>
+      <strong>Mealie</strong>
+    </a>
+    <a class="card syncthing" href="https://192.168.1.222:8384">
+      <span class="icon" aria-hidden="true">⟳</span><span class="arrow" aria-hidden="true">↗</span>
+      <strong>Syncthing</strong>
+    </a>
+    <button class="card media" type="button" id="media" aria-haspopup="dialog" aria-controls="media-menu">
+      <span class="icon" aria-hidden="true">▶</span><span class="arrow" aria-hidden="true">＋</span>
+      <strong>Media</strong>
+    </button>
   </nav>
+  <a class="certificate" href="home-lan-ca.crt" download>Install Home Hub HTTPS certificate</a>
 </main>
-<dialog id="connection" aria-labelledby="connection-title">
+<dialog id="media-menu" aria-labelledby="media-title">
   <form method="dialog"><button class="close" aria-label="Close">×</button></form>
-  <h2 id="connection-title">Open SoulSync</h2>
-  <p>SoulSync is available through an SSH tunnel. Run this on your computer and leave the terminal open.</p>
-  <code>ssh -N -L 8008:127.0.0.1:8008 aidensmith@192.168.1.222</code>
-  <a class="open" href="http://127.0.0.1:8008">Open SoulSync ↗</a>
+  <h2 id="media-title">Media</h2>
+  <nav class="media-links featured" aria-label="Request and watch">
+    <a href="https://192.168.1.222:5055" target="_blank" rel="noopener noreferrer">Seerr<small>Request movies &amp; TV</small></a>
+    <a href="http://192.168.1.222:8096" target="_blank" rel="noopener noreferrer">Jellyfin<small>Watch on your LAN</small></a>
+  </nav>
+  <p><a href="https://requests.shantry.com" target="_blank" rel="noopener noreferrer">Seerr away from home ↗</a></p>
+  <h3>Private dashboards</h3>
+  <p>Open directly on your home network. <a href="home-lan-ca.crt" download>Install the Home Hub certificate</a> if this is a new device.</p>
+  <nav class="media-links" id="dashboards" aria-label="Private media dashboards"></nav>
 </dialog>
 </body>
 </html>

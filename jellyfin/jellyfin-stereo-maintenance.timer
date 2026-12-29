@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Jellyfin video imports for stereo AAC compatibility every 30 minutes
+
+[Timer]
+OnCalendar=*:0/30
+Persistent=true
+AccuracySec=1min
+Unit=jellyfin-stereo-maintenance.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+python3 prepare.py
+sudo docker compose config --quiet
+sudo docker compose pull
+sudo docker compose -f ../compose.yaml -f ../compose.media.yaml up -d --pull never jellyfin
+sudo docker compose up -d --pull never
+sudo docker compose ps

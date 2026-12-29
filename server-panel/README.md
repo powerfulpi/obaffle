@@ -131,14 +131,14 @@ reconciles the displayed version to the live directory.
 
 ## Host files and operations
 
-All private state lives outside Git under `~/.local/share/obaffle-panel/`:
+Private state lives outside Git under `~/.local/share/obaffle-panel/`. On lordgranglebits, its `backups` directory is a symlink to `/srv/MediaArchive/MinecraftBackups` on the dedicated storage disk. Keep the mount and symlink available before starting the panel. Manual world ZIP exports are stored separately under `/srv/MediaArchive/MinecraftExports`.
 
 | Path | Contents |
 | --- | --- |
 | `panel.sqlite3` | Server/watch configuration, sessions' signing secret, password hash, subscriptions, jobs, audit history, notification queue |
 | `vapid.pem` | Web Push private signing key |
 | `admin-password.txt` | Initial/recovery login password; removed after password change |
-| `backups/<server>/<old-version>-<UTC timestamp>-<id>/` | Full snapshot and hash manifest |
+| `backups/<server>/<old-version>-<UTC timestamp>-<id>/` | Full snapshot and hash manifest, physically in `/srv/MediaArchive/MinecraftBackups` on this host |
 | `servers/atm10/releases/` | Independent pack installations |
 | `servers/atm10/current` | Symlink to the active installation |
 | `servers/atm10/installer.log` | Most recent loader setup output |
@@ -172,7 +172,7 @@ after logout.
 
 ```sh
 cd server-panel
-.venv/bin/python -m unittest -v test_panel.py
+.venv/bin/python -m unittest -v test_panel.py test_metrics.py
 node --check static/app.js
 node --check static/sw.js
 ```
@@ -192,3 +192,15 @@ installation approval and phone subscription, respectively.
 - [CurseForge REST API](https://docs.curseforge.com/rest-api/)
 - [Apple home-screen Web Push](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
 - [Adoptium archive verification](https://adoptium.net/installation/archives/)
+
+### Dashboard statistics and release notes
+
+While the Servers view is visible, the panel checks the selected running service every five seconds. RAM is systemd MemoryCurrent, including service overhead. CPU uses the change in CPUUsageNSec, with 100% representing one core. Allow two refreshes for the first readings.
+
+The panel checks TPS about every 15 seconds even when the dashboard is closed. It shares each `neoforge tps` query (or `tps` for imported servers) with the dashboard and adds `list` when the server is being viewed. These commands appear in the console. Player counts and TPS require a connected console and supported English responses in `logs/latest.log`. A dash indicates unavailable data.
+
+Jedediah sends one low TPS alert per server after five continuous minutes below 18 TPS. The alert includes the server name and latest reading. A reading of 18 TPS or higher silently rearms the alert. Missing or stale responses break the five-minute streak. Timing starts over after a restart. Minecraft debug mode and active panel jobs pause polling and clear the observations. See `TPS_LIMIT`, `TPS_DURATION` and `QUERY_INTERVAL` in `metrics.py`.
+
+Only registered, running servers with a managed or tmux console and a readable local log can report TPS here. A game running on a separate host needs its own metrics connection.
+
+The shared admin login uses browser storage for the theme and last displayed changelog. For a significant panel release, edit `#changes` in `static/index.html` and assign a new unique `changelogId` in `static/app.js`. Leave it unchanged for routine deployments and modpack updates.

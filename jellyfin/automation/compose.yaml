@@ -1,0 +1,104 @@
+name: obaffle-media
+
+x-linux: &linux
+  restart: unless-stopped
+  environment:
+    PUID: "1000"
+    PGID: "1000"
+    TZ: Etc/UTC
+    UMASK: "027"
+  logging:
+    options: {max-size: 10m, max-file: "3"}
+
+x-data: &data
+  type: bind
+  source: /srv2/MediaArchive/Managed
+  target: /data
+  bind: {create_host_path: false}
+
+services:
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    ports: ["127.0.0.1:3310:3310"]
+    volumes: ["signatures:/var/lib/clamav"]
+    networks: [scanner]
+    logging:
+      options: {max-size: 10m, max-file: "3"}
+  seerr:
+    image: ghcr.io/seerr-team/seerr:latest
+    init: true
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    ports: ["127.0.0.1:5055:5055"]
+    volumes: ["./state/seerr:/app/config"]
+    networks: [default, playback]
+  radarr:
+    <<: *linux
+    image: lscr.io/linuxserver/radarr:latest
+    ports: ["127.0.0.1:7878:7878"]
+    volumes: ["./state/radarr:/config", *data]
+  sonarr:
+    <<: *linux
+    image: lscr.io/linuxserver/sonarr:latest
+    ports: ["127.0.0.1:8989:8989"]
+    volumes: ["./state/sonarr:/config", *data]
+  lidarr:
+    <<: *linux
+    image: lscr.io/linuxserver/lidarr:latest
+    ports: ["127.0.0.1:8686:8686"]
+    volumes: ["./state/lidarr:/config", *data]
+  prowlarr:
+    <<: *linux
+    image: lscr.io/linuxserver/prowlarr:latest
+    ports: ["127.0.0.1:9696:9696"]
+    volumes: ["./state/prowlarr:/config"]
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
+    restart: unless-stopped
+    logging:
+      options: {max-size: 10m, max-file: "3"}
+  jackett:
+    <<: *linux
+    image: lscr.io/linuxserver/jackett:latest
+    ports: ["127.0.0.1:9117:9117"]
+    volumes: ["./state/jackett:/config"]
+  qbittorrent:
+    <<: *linux
+    image: lscr.io/linuxserver/qbittorrent:latest
+    ports: ["127.0.0.1:8080:8080"]
+    volumes:
+      - ./state/qbittorrent:/config
+      - <<: *data
+        source: /srv2/MediaArchive/Managed/torrents
+        target: /data/torrents
+  sabnzbd:
+    <<: *linux
+    image: lscr.io/linuxserver/sabnzbd:latest
+    ports: ["127.0.0.1:8081:8080"]
+    volumes:
+      - ./state/sabnzbd:/config
+      - <<: *data
+        source: /srv2/MediaArchive/Managed/usenet
+        target: /data/usenet
+  portainer:
+    image: portainer/portainer-ce:lts
+    restart: unless-stopped
+    ports: ["127.0.0.1:9443:9443"]
+    networks: [management]
+    command: ["--admin-password-file", "/run/initial-password", "-H", "unix:///var/run/docker.sock"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer:/data
+      - ./state/portainer-password:/run/initial-password:ro
+
+networks:
+  management: {}
+  scanner: {}
+  playback:
+    external: true
+    name: jellyfin_default
+volumes:
+  portainer: {}
+  signatures: {}

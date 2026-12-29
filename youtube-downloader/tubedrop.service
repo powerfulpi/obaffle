@@ -1,5 +1,5 @@
 [Unit]
-Description=TubeDrop YouTube downloader
+Description=you — YouTube downloader
 After=network-online.target
 
 [Service]

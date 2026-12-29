@@ -1,0 +1,14 @@
+[Unit]
+Description=Scan completed media before publishing for import
+After=network.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/obaffle/jellyfin/automation
+ExecStart=/usr/bin/python3 -u guard.py
+TimeoutStartSec=infinity
+Nice=10
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+Environment=PYTHONDONTWRITEBYTECODE=1

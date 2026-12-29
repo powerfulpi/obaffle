@@ -354,3 +354,56 @@ dialog code { display: block; overflow-wrap: anywhere; padding: 14px; border-rad
   17.57vw 91.19vh 0px #f1e5ffcf,
   22.81vw 69.33vh 0px #f1e5ffcf,
   39.85vw 98.29vh 0px #f1e5ffcf; }
+
+/* Arrange the expanded home service collection around the wordmark. */
+.home { --x: 19%; --y: 17%; }
+.music { --x: 50%; --y: 14%; }
+.sync { --x: 81%; --y: 17%; }
+.panel { --x: 19%; --y: 32%; }
+.paperless { --tint: #9be1af; --x: 19%; --y: 83%; }
+.mealie { --tint: #ffb48e; --x: 81%; --y: 83%; }
+.syncthing { --tint: #72d8db; --x: 81%; --y: 32%; }
+
+@media (max-width: 1000px) {
+  main { display: flex; flex-direction: column; justify-content: center; gap: 42px; padding: 40px 16px; }
+  .services { position: relative; inset: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: min(100%, 720px); }
+  .card { position: relative; top: auto; left: auto; translate: none; width: 100%; }
+}
+@media (max-width: 730px) {
+  .services { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.certificate {
+  position: absolute;
+  z-index: 3;
+  bottom: 14px;
+  font-size: .83rem;
+  color: #d3c9e6;
+  text-underline-offset: 3px;
+}
+@media (max-width: 1000px) {
+  .certificate { position: relative; bottom: auto; }
+}
+
+.media { --tint: #acbaff; --x: 50%; --y: 86%; }
+#media-menu { width: min(580px, calc(100% - 24px)); padding: clamp(16px, 4vw, 28px); }
+#media-menu h3 { margin: 22px 0 6px; font-size: 1rem; }
+#media-menu p { font-size: .9rem; margin: 0 0 10px; }
+.media-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.media-links a {
+  padding: 12px 14px; border: 1px solid #c5b4ff36; border-radius: 14px;
+  background: #ffffff09; text-decoration: none; color: inherit; font-weight: 600;
+}
+.media-links a::before { content: "↗"; float: right; color: #d7caff; }
+.media-links small { display: block; font-weight: 400; color: #d4cee6; margin-top: 3px; }
+.featured a { background: linear-gradient(120deg, #52427e, #312a50); }
+.featured a + a { background: linear-gradient(120deg, #254f67, #282c52); }
+.media-links a:is(:hover,:focus-visible) { border-color: #c3b5ff; background-color: #ffffff18; }
+@media (max-width: 440px) {
+  .media-links a { padding: 10px; font-size: .86rem; }
+  .media-links a::before { display: none; }
+  .card strong { overflow-wrap: anywhere; }
+}
+@media (min-width: 1001px) and (max-height: 650px) {
+  main { min-height: 660px; }
+}

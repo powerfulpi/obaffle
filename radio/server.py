@@ -23,6 +23,8 @@ from urllib.parse import parse_qs, quote, urlparse
 ROOT = Path(__file__).resolve().parent
 MUSIC = ROOT / "music"
 EDUCATION = MUSIC / "education"
+SOULSYNC = MUSIC / "soulsync"
+POOLS = {"main", "education", "soulsync"}
 ANNOUNCEMENTS = ROOT / "announcements"
 HLS = ROOT / "hls"
 HOST_CACHE = ROOT / "host-cache"
@@ -78,7 +80,13 @@ class Station:
         self.announcements_enabled = settings.get("announcements_enabled") is not False
         self.disabled_tracks = {track for track in settings.get("disabled_tracks", [])
                                 if isinstance(track, str)} if isinstance(settings.get("disabled_tracks", []), list) else set()
-        self.active_pool = settings.get("active_pool") if settings.get("active_pool") in {"main", "education"} else "main"
+        self.active_pool = settings.get("active_pool") if settings.get("active_pool") in POOLS else "main"
+        saved_shuffle = settings.get("shuffle_played", {})
+        self.shuffle_played = {
+            pool: {track for track in saved_shuffle.get(pool, []) if isinstance(track, str)}
+            if isinstance(saved_shuffle, dict) and isinstance(saved_shuffle.get(pool), list) else set()
+            for pool in POOLS
+        }
         configured_voice = settings.get("voice_id")
         self.voice_id = configured_voice.lower() if isinstance(configured_voice, str) and VOICE_ID.fullmatch(configured_voice) else os.getenv("RADIO_CARTESIA_VOICE_ID", "")
 
@@ -87,6 +95,7 @@ class Station:
         temporary.write_text(json.dumps({"announcements_enabled": self.announcements_enabled,
                                          "disabled_tracks": sorted(self.disabled_tracks),
                                          "active_pool": self.active_pool,
+                                         "shuffle_played": {pool: sorted(tracks) for pool, tracks in self.shuffle_played.items()},
                                          "voice_id": self.voice_id}) + "\n")
         os.replace(temporary, SETTINGS)
 
@@ -117,10 +126,15 @@ class Station:
                 pass
 
     def tracks(self):
-        return sorted(p for p in MUSIC.rglob("*") if p.is_file() and p.suffix.lower() in EXTENSIONS)
+        paths = set(MUSIC.rglob("*"))
+        # Explicitly walk the linked SoulSync library without following arbitrary nested symlinks.
+        if SOULSYNC.is_dir():
+            paths.update(SOULSYNC.rglob("*"))
+        return sorted(p for p in paths if p.is_file() and p.suffix.lower() in EXTENSIONS)
 
     def pool_for(self, path):
-        return "education" if path.relative_to(MUSIC).parts[0] == "education" else "main"
+        folder = path.relative_to(MUSIC).parts[0]
+        return folder if folder in {"education", "soulsync"} else "main"
 
     def playable_tracks(self):
         with self.lock:
@@ -195,22 +209,44 @@ class Station:
         return None
 
     def next_track(self):
-        tracks = self.playable_tracks()
+        tracks = self.tracks()
         with self.lock:
-            while self.requests:
-                requested = self.requests.pop(0)
-                if requested in tracks:
-                    return requested, True
-        folder = self.active_folder()
-        eligible = [p for p in tracks if p.relative_to(MUSIC).parts[0] == folder] if folder else tracks
-        if not eligible:
-            eligible = tracks
-        if not eligible:
-            return None
-        fresh = [p for p in eligible if p not in self.recent[-min(10, len(eligible) - 1):]]
-        return random.choice(fresh or eligible), False
+            pool = self.active_pool
+            playable = {p.relative_to(MUSIC).as_posix(): p for p in tracks
+                        if self.pool_for(p) == pool and p.relative_to(MUSIC).as_posix() not in self.disabled_tracks}
+            if not playable:
+                return None
+
+            played = self.shuffle_played[pool]
+            remaining = {track for track in playable if track not in played}
+            if not remaining:
+                played.clear()
+                remaining = set(playable)
+
+            # Requests for songs remaining in this round take priority.
+            requested = next((p for p in self.requests if p.relative_to(MUSIC).as_posix() in remaining), None)
+            if requested is not None:
+                self.requests.remove(requested)
+                track_id = requested.relative_to(MUSIC).as_posix()
+            else:
+                # Main's schedule can prefer a folder but cannot replay it before the round ends.
+                folder = self.active_folder() if pool == "main" else None
+                scheduled = [track for track in remaining if Path(track).parts[0] == folder] if folder else []
+                track_id = secrets.choice(scheduled or sorted(remaining))
+
+            played.add(track_id)
+            try:
+                self.save_settings()
+            except OSError as error:
+                logging.warning("Could not save shuffle progress: %s", error)
+            return playable[track_id], requested is not None
 
     def label(self, path):
+        if path.is_relative_to(SOULSYNC):
+            parts = path.relative_to(SOULSYNC).parts
+            title = re.sub(r"^\d+(?:[-.]\d+)?\s*[-.]\s*", "", path.stem)
+            title = clean_title(title)
+            return f"{parts[0]} — {title}" if len(parts) > 2 else title
         match = self.match_index().get(path.stem)
         if match:
             return match[0]
@@ -627,16 +663,14 @@ class Handler(BaseHTTPRequestHandler):
                 state = {"now_playing": station.current, "since": station.started,
                          "listeners": len(station.listeners), "requests_waiting": len(station.requests),
                          "host_text": station.host_text, "active_pool": station.active_pool}
-            state["tracks"] = [p.relative_to(MUSIC).as_posix() for p in station.playable_tracks()]
-            try:
-                matches = json.loads((ROOT / "apple-matches.json").read_text())["tracks"]
-                state["labels"] = {
-                    "apple-import/" + row["best"]["url"].split("v=")[-1] + ".mp3":
-                        row["apple"]["artist"] + " — " + clean_title(row["apple"]["title"])
-                    for row in matches if row.get("best") and row.get("apple")
-                }
-            except (FileNotFoundError, ValueError, KeyError, TypeError):
-                state["labels"] = {}
+                recent = station.recent[-5:]
+            state["recent"] = [station.label(track) for track in reversed(recent)]
+            tracks = station.playable_tracks()
+            state["tracks"] = [p.relative_to(MUSIC).as_posix() for p in tracks]
+            state["labels"] = {p.relative_to(MUSIC).as_posix(): station.label(p) for p in tracks}
+            if state["now_playing"] and state["now_playing"].startswith("music/"):
+                current = ROOT / state["now_playing"]
+                state["labels"][current.relative_to(MUSIC).as_posix()] = station.label(current)
             self.send(200, json.dumps(state))
         elif path == "/stream.mp3":
             listener = queue.Queue(maxsize=64)
@@ -777,7 +811,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 pool = self.json_body(1024)["pool"]
-                if pool not in {"main", "education"}:
+                if pool not in POOLS:
                     raise ValueError()
                 station.set_active_pool(pool)
             except (ValueError, KeyError, TypeError, json.JSONDecodeError):
@@ -861,6 +895,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(409, json.dumps({"error": "This song is turned off"}))
                 if len(station.requests) >= 20 or tracks[name] in station.requests:
                     return self.send(429, json.dumps({"error": "Request queue is full or track is already queued"}))
+                played = station.shuffle_played[station.active_pool]
+                if name in played and any(track_id not in played and track_id not in station.disabled_tracks
+                                          and station.pool_for(p) == station.active_pool
+                                          for track_id, p in tracks.items()):
+                    return self.send(409, json.dumps({"error": "This song has already played this round. Request it after the next shuffle starts."}))
                 station.requests.append(tracks[name])
                 position = len(station.requests)
             self.send(200, json.dumps({"position": position}))

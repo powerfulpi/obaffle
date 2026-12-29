@@ -1,709 +1,713 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="theme-color" content="#eee6d2">
+    <meta name="theme-color" content="#090d11">
+    <script>
+        try {
+            if (localStorage.getItem('radiobama-theme') === 'light') {
+                document.documentElement.dataset.theme = 'light';
+                document.querySelector('meta[name="theme-color"]').content = '#f4f0e6';
+            }
+        } catch {}
+    </script>
     <meta name="description"
-        content="RadiObama. A live radio station for wherever you are. Listen in, request a song, stay awhile.">
-    <title>RadiObama — leave it on</title>
+        content="Listen to RadiObama live and request songs from the station library.">
+    <title>RadiObama · Shantry</title>
+    <link rel="stylesheet" href="https://drop.shantry.com/static/shantry-transition/linkTransition.css?v=2">
+    <script src="https://drop.shantry.com/static/shantry-transition/linkArrival.js?v=1"></script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;800&amp;family=DM+Sans:wght@400;600;700&amp;family=Dancing+Script:wght@600&amp;family=Instrument+Serif:ital@0;1&amp;family=Satisfy&amp;display=swap">
     <style>
         :root {
-            --paper: #eee6d2;
-            --ink: #222320;
-            --red: #a83f2f;
-            --red-dark: #802e23;
-            --yellow: #e6b54f;
-            --faint: #797468
-        }
-
-        * {
-            box-sizing: border-box
-        }
-
-        html {
-            scroll-behavior: smooth
-        }
-
-        body {
-            margin: 0;
-            background: var(--paper);
-            color: var(--ink);
-            font: 16px/1.5 Georgia, 'Times New Roman', serif
-        }
-
-        body:before {
-            content: '';
-            position: fixed;
-            inset: 0;
-            pointer-events: none;
-            z-index: 10;
-            opacity: .16;
-            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.38'/%3E%3C/svg%3E")
-        }
-
-        button,
-        input {
-            font: inherit
-        }
-
-        button {
-            cursor: pointer
-        }
-
-        button:disabled {
-            opacity: .5;
-            cursor: wait
-        }
-
-        a {
-            color: inherit;
-            text-underline-offset: 3px
-        }
-
-        a:hover {
-            color: var(--red)
-        }
-
-        .shell {
-            width: min(1120px, calc(100% - 48px));
-            margin: auto
-        }
-
-        .masthead {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 20px;
-            border-bottom: 2px solid var(--ink);
-            padding: 18px 0 14px;
-            font: 700 .72rem/1.3 Arial, Helvetica, sans-serif;
-            letter-spacing: .13em;
-            text-transform: uppercase
-        }
-
-        .masthead p {
-            margin: 0
-        }
-
-        .masthead nav {
-            display: flex;
-            gap: 23px
-        }
-
-        .masthead nav a {
-            text-decoration: none
-        }
-
-        .small-name {
-            font-weight: 900;
-            letter-spacing: -.02em;
-            font-size: .85rem
-        }
-
-        .hero {
-            display: grid;
-            grid-template-columns: 1.15fr .85fr;
-            gap: 30px;
-            min-height: 555px;
-            border-bottom: 2px solid var(--ink);
-            padding: 45px 0 40px
-        }
-
-        .hero-copy {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start
-        }
-
-        .issue {
-            font: 700 .72rem Arial, Helvetica, sans-serif;
-            letter-spacing: .15em;
-            text-transform: uppercase;
-            margin-bottom: 22px;
-            color: var(--red)
-        }
-
-        h1 {
-            font: 900 clamp(5.5rem, 11vw, 10rem)/.77 Impact, 'Arial Narrow', sans-serif;
-            letter-spacing: -.075em;
-            text-transform: uppercase;
-            margin: 0 0 25px;
-            transform: scaleX(.92);
-            transform-origin: left center
-        }
-
-        h1 span {
-            display: block;
-            color: var(--red);
-            margin-left: 5vw
-        }
-
-        .tagline {
-            font: italic clamp(1.55rem, 2.6vw, 2.4rem)/1.2 Georgia, serif;
-            max-width: 460px;
-            margin: 15px 0 28px;
-            letter-spacing: -.035em
-        }
-
-        .intro {
-            max-width: 415px;
-            margin: 0 0 26px;
-            color: #4e4d45;
-            font-size: 1rem
-        }
-
-        .hero-actions {
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 19px;
-            margin-top: auto
-        }
-
-        .listen {
-            border: 2px solid var(--ink);
-            background: var(--red);
-            color: #fff;
-            padding: 14px 22px;
-            box-shadow: 5px 5px 0 var(--ink);
-            font: 900 1rem Arial, Helvetica, sans-serif;
-            text-transform: uppercase;
-            letter-spacing: .04em;
-            transition: transform .15s, box-shadow .15s
-        }
-
-        .listen:hover {
-            transform: translate(2px, 2px);
-            box-shadow: 3px 3px 0 var(--ink)
-        }
-
-        .jump {
-            font: 700 .8rem Arial, Helvetica, sans-serif;
-            text-transform: uppercase;
-            letter-spacing: .06em
-        }
-
-        .art {
-            position: relative;
-            display: grid;
-            place-items: center;
-            min-height: 465px;
-            overflow: hidden;
-            border: 2px solid var(--ink);
-            background: var(--yellow)
-        }
-
-        .art:before {
-            content: '';
-            position: absolute;
-            inset: 18px;
-            border: 1px solid #25241f99
-        }
-
-        .art:after {
-            content: 'A LITTLE BIT OF obama';
-            position: absolute;
-            top: 29px;
-            left: -55px;
-            transform: rotate(-16deg);
-            padding: 9px 60px;
-            background: var(--paper);
-            border: 1px solid var(--ink);
-            font: 900 .68rem Arial, Helvetica, sans-serif;
-            letter-spacing: .12em
-        }
-
-        .disc {
-            position: relative;
-            width: min(78%, 345px);
-            aspect-ratio: 1;
-            border-radius: 50%;
-            background: repeating-radial-gradient(circle, #262722 0 2px, #393a31 3px 4px, #1c1d1b 5px 10px);
-            border: 9px solid #252622;
-            box-shadow: 9px 16px 0 #1c1c1960;
-            animation: turn 18s linear infinite
-        }
-
-        .disc:before {
-            content: '';
-            position: absolute;
-            inset: 31%;
-            border-radius: 50%;
-            background: var(--red);
-            border: 5px solid var(--paper)
-        }
-
-        .disc:after {
-            content: 'R O';
-            position: absolute;
-            inset: 0;
-            display: grid;
-            place-items: center;
-            font: 900 2.1rem Impact, sans-serif;
-            letter-spacing: -.04em;
-            color: var(--paper)
-        }
-
-        .art-note {
-            position: absolute;
-            right: 18px;
-            bottom: 18px;
-            background: var(--paper);
-            border: 1px solid var(--ink);
-            padding: 8px 11px;
-            transform: rotate(3deg);
-            font: 700 .62rem Arial, Helvetica, sans-serif;
-            letter-spacing: .14em
-        }
-
-        .strip {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 20px;
-            background: var(--ink);
-            color: var(--paper);
-            padding: 12px 17px;
-            font: 700 .75rem Arial, Helvetica, sans-serif;
-            letter-spacing: .1em;
-            text-transform: uppercase
-        }
-
-        .status {
-            display: flex;
-            align-items: center;
-            gap: 9px
-        }
-
-        .dot {
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            background: #f16a55;
-            box-shadow: 0 0 0 3px #f16a5540;
-            animation: blink 1.8s ease-in-out infinite
-        }
-
-        .dot.idle {
-            background: #aaa;
-            box-shadow: none;
-            animation: none
-        }
-
-        .numbers {
-            display: flex;
-            gap: 25px
-        }
-
-        .numbers strong {
-            color: var(--yellow)
-        }
-
-        .content {
-            display: grid;
-            grid-template-columns: .96fr 1.04fr;
-            gap: 55px;
-            padding: 58px 0 88px
-        }
-
-        .kicker {
-            display: inline-block;
-            border-bottom: 2px solid var(--red);
-            color: var(--red);
-            padding-bottom: 4px;
-            font: 900 .75rem Arial, Helvetica, sans-serif;
-            letter-spacing: .12em;
-            text-transform: uppercase
-        }
-
-        .onair,
-        .request {
-            min-width: 0
-        }
-
-        .onair h2 {
-            font: 900 clamp(2.6rem, 4.5vw, 4.8rem)/.98 Impact, 'Arial Narrow', sans-serif;
-            text-transform: uppercase;
-            letter-spacing: -.035em;
-            margin: 22px 0 8px
-        }
-
-        .artist {
-            font: italic 1.35rem Georgia, serif;
-            color: #5f5b51;
-            margin: 0 0 30px
-        }
-
-        .player-label {
-            margin: 0 0 7px;
-            font: 700 .72rem Arial, Helvetica, sans-serif;
-            letter-spacing: .12em;
-            text-transform: uppercase
-        }
-
-        .onair audio {
-            display: block;
-            width: 100%;
-            height: 54px;
-            accent-color: var(--red)
-        }
-
-        .hint {
-            max-width: 410px;
-            margin: 15px 0 0;
-            color: #696357;
-            font: .85rem/1.5 Arial, Helvetica, sans-serif
-        }
-
-        .host-card {
-            margin-top: 28px;
-            border-top: 1px solid var(--ink);
-            padding-top: 16px
-        }
-
-        .host-card[hidden] {
-            display: none
-        }
-
-        .host-card strong {
-            font: 900 .72rem Arial, Helvetica, sans-serif;
-            text-transform: uppercase;
-            letter-spacing: .12em;
-            color: var(--red)
-        }
-
-        .host-card p {
-            font: italic 1.03rem/1.5 Georgia, serif;
-            margin: 8px 0 0
-        }
-
-        .request {
-            border-left: 2px solid var(--ink);
-            padding-left: 55px
-        }
-
-        .request h2 {
-            font: 900 clamp(2.7rem, 4.5vw, 4.6rem)/.96 Impact, 'Arial Narrow', sans-serif;
-            text-transform: uppercase;
-            margin: 22px 0 14px;
-            letter-spacing: -.035em
-        }
-
-        .request>p {
-            max-width: 360px
-        }
-
-        .request-copy {
-            color: #625e55;
-            font-style: italic
-        }
-
-        .search-label {
-            display: block;
-            margin: 25px 0 9px;
-            font: 900 .72rem Arial, Helvetica, sans-serif;
-            text-transform: uppercase;
-            letter-spacing: .12em
-        }
-
-        .search-wrap {
-            position: relative
-        }
-
-        .search-wrap svg {
-            position: absolute;
-            left: 13px;
-            top: 50%;
-            transform: translateY(-50%);
-            pointer-events: none
-        }
-
-        .search-wrap input {
-            width: 100%;
-            background: #f7f0df;
-            border: 2px solid var(--ink);
-            border-radius: 0;
-            padding: 13px 14px 13px 43px;
-            outline: none;
-            box-shadow: 4px 4px 0 #2223202b
-        }
-
-        .search-wrap input:focus {
-            border-color: var(--red);
-            box-shadow: 4px 4px 0 #a83f2f55
-        }
-
-        .search-wrap input::placeholder {
-            color: #807b70
-        }
-
-        #searchHint {
-            min-height: 18px;
-            margin: 12px 0 0;
-            color: #777166;
-            font: .79rem Arial, Helvetica, sans-serif
-        }
-
-        #message {
-            min-height: 19px;
-            margin: 5px 0;
-            color: var(--red-dark);
-            font: 700 .83rem Arial, Helvetica, sans-serif
-        }
-
-        #tracks {
-            padding: 0;
-            margin: 12px 0 0;
-            list-style: none;
-            max-height: 425px;
-            overflow: auto
-        }
-
-        #tracks li {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 14px;
-            padding: 11px 2px;
-            border-top: 1px solid #948d7e
-        }
-
-        #tracks li span {
-            line-height: 1.3
-        }
-
-        #tracks li button {
-            flex: none;
-            background: transparent;
-            border: 1px solid var(--ink);
-            padding: 6px 10px;
-            font: 900 .68rem Arial, Helvetica, sans-serif;
-            letter-spacing: .05em;
-            text-transform: uppercase
-        }
-
-        #tracks li button:hover {
-            background: var(--ink);
-            color: var(--paper)
-        }
-
-        .footer {
-            display: flex;
-            justify-content: space-between;
-            gap: 20px;
-            border-top: 2px solid var(--ink);
-            padding: 22px 0 35px;
-            color: #5c584f;
-            font: .75rem/1.5 Arial, Helvetica, sans-serif
-        }
-
-        .footer a {
-            font-weight: 700
-        }
-
-        @keyframes turn {
-            to {
-                transform: rotate(360deg)
-            }
-        }
-
-        @keyframes blink {
-            50% {
-                opacity: .5
-            }
-        }
-
-        @media(max-width:850px) {
-            .hero {
-                grid-template-columns: 1fr
-            }
-
-            .hero-copy {
-                min-height: 390px
-            }
-
-            .art {
-                min-height: 360px
-            }
-
-            .content {
-                gap: 30px
-            }
-
-            .request {
-                padding-left: 30px
-            }
-        }
-
-        @media(max-width:660px) {
-            .shell {
-                width: min(100% - 32px, 1120px)
-            }
-
-            .masthead {
-                flex-wrap: wrap
-            }
-
-            .masthead nav {
-                gap: 12px
-            }
-
-            .masthead p {
-                display: none
-            }
-
-            .hero {
-                padding: 35px 0;
-                gap: 30px;
-                min-height: 0
-            }
-
-            .hero-copy {
-                min-height: 0
-            }
-
-            h1 {
-                font-size: clamp(5.3rem, 20vw, 8rem)
-            }
-
-            h1 span {
-                margin-left: 5vw
-            }
-
-            .tagline {
-                font-size: 1.6rem
-            }
-
-            .hero-actions {
-                margin-top: 5px
-            }
-
-            .art {
-                min-height: 300px
-            }
-
-            .disc {
-                width: 58%
-            }
-
-            .strip {
-                font-size: .63rem
-            }
-
-            .numbers {
-                gap: 12px
-            }
-
-            .content {
-                grid-template-columns: 1fr;
-                gap: 52px;
-                padding: 45px 0 65px
-            }
-
-            .request {
-                border-left: 0;
-                border-top: 2px solid var(--ink);
-                padding: 35px 0 0
-            }
-
-            .footer {
-                display: block
-            }
-
-            .footer span {
-                display: block;
-                margin-bottom: 8px
-            }
-        }
-
-        @media(prefers-reduced-motion:reduce) {
-
-            *,
-            *:before,
-            *:after {
-                animation-duration: .01ms !important;
-                scroll-behavior: auto !important
-            }
+            color-scheme: dark;
+            --paper: #090d11;
+            --ink: #f5efe2;
+            --muted: #acb5bc;
+            --blue: #98cbfa;
+            --gold: #ecc181;
+            --rule: #364049;
+            --signal: #ff7158;
+        }
+        [data-theme="light"] {
+            color-scheme: light;
+            --paper: #f4f0e6;
+            --ink: #141b20;
+            --muted: #4a555f;
+            --blue: #1a5486;
+            --gold: #834808;
+            --rule: #bab7ac;
+            --signal: #b22614;
+        }
+        * { box-sizing: border-box }
+        body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 'DM Sans', sans-serif }
+        h1,h2,p,ul,ol { margin: 0; padding: 0 }
+        a,button { color: inherit; text-decoration: none; transition: color .2s }
+        button,input { font: inherit; color: inherit; border: none; padding: 0; background: none; border-radius: 0 }
+        button { cursor: pointer }
+        button:disabled { opacity: .6; cursor: wait }
+        a:hover,button:hover { color: var(--blue) }
+        :focus-visible { outline: 2px solid var(--blue); outline-offset: 5px }
+        svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; vertical-align: middle }
+        header,footer { width: min(92%,1440px); margin: auto; align-items: center; border-color: var(--rule) }
+        header { display: grid; grid-template-columns: 1fr auto 1fr; padding: 23px 0 18px; border-bottom: 1px solid var(--rule) }
+        .home { width: fit-content; font: 800 16px Cinzel,Georgia,serif; letter-spacing: .13em }
+        .home span { color: var(--blue); font: 16px sans-serif }
+        h1 { font: 800 37px/1 Cinzel,Georgia,serif; letter-spacing: -.07em }
+        h1 em { display: inline-block; margin-right: -.045em; color: var(--blue); font: 400 1.18em/1 Satisfy,cursive; transform: rotate(-8deg); letter-spacing: -.07em }
+        nav { display: flex; align-items: center; justify-content: end; gap: 24px; font-size: 15px }
+        #themeToggle,#mute { width: 34px; height: 40px }
+        #themeToggle { color: var(--gold) }
+        .hero { padding: clamp(38px,6vh,82px) 0 0; text-align: center }
+        .status,.controls,.volume,.switch,footer { display: flex; align-items: center; justify-content: center }
+        .status,.count,.time,.scale,#queue,.index,footer,#searchHint {
+            font: 12px/1.5 'Courier New',monospace; letter-spacing: .1em; text-transform: uppercase;
+        }
+        .status { gap: 11px; font-weight: 700; letter-spacing: .19em }
+        .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--signal); animation: pulse 2.6s ease-in-out infinite }
+        .idle { animation: none; background: var(--muted) }
+        @keyframes pulse { 50% { opacity: .52 } }
+        .song { width: min(93%,1420px); margin: 18px auto 0; container-type: inline-size }
+        #nowTitle { font: 400 15cqw/.99 'Instrument Serif','Times New Roman',serif; letter-spacing: -.045em; text-wrap: balance; overflow-wrap: anywhere }
+        #nowArtist { font: 400 clamp(36px,5cqw,76px)/1.14 Satisfy,cursive; color: var(--blue); margin: clamp(14px,2.1cqw,32px) auto 0; width: fit-content; max-width: 94%; overflow-wrap: anywhere; transform: rotate(-3deg) }
+        .arrival { animation: arrive .65s cubic-bezier(.2,.74,.28,1) }
+        @keyframes arrive { from { opacity: 0; translate: 0 12px } }
+        .dial { position: relative; overflow: hidden; margin: clamp(28px,4.2vh,56px) auto 0; height: 99px; color: var(--blue) }
+        .scale { display: flex; position: absolute; top: 8px; left: 50%; width: max-content; color: var(--muted); font-size: 11px; letter-spacing: .06em }
+        .tick { flex: none; width: var(--step); height: 14px; border-left: 1px solid color-mix(in srgb,var(--blue) 44%,var(--paper)); position: relative }
+        .half { height: 23px; border-color: var(--blue) }
+        .major { height: 33px; border-color: var(--blue) }
+        .tick span { position: absolute; left: 0; top: 39px; transform: translateX(-50%) }
+        .past { opacity: .78 }
+        .time { position: absolute; top: 68px; left: 50%; transform: translateX(-50%); color: var(--gold); font-size: 16px; font-weight: bold; background: var(--paper); padding: 0 8px }
+        .time::before,.time::after { content: ''; position: absolute; left: 50%; transform: translateX(-50%); background: var(--gold) }
+        .time::before { height: 40px; width: 2px; bottom: calc(100% + 24px) }
+        .time::after { height: 9px; width: 13px; bottom: calc(100% + 56px); clip-path: polygon(0 0,100% 0,50% 100%) }
+        .controls { gap: 32px; margin: 18px auto 0 }
+        #listen { position: relative; display: flex; align-items: center; gap: 18px; font: italic 400 38px/1 'Instrument Serif',Georgia,serif; white-space: nowrap }
+        #listen::before {
+            content: ''; width: 0; height: 0; border: 12px solid transparent; border-right: 0; border-left: 19px solid var(--paper);
+            margin: 22px 22px 22px 27px; position: relative; z-index: 1;
+        }
+        #listen.active::before { border: none; width: 18px; height: 18px; margin: 25px; background: var(--paper) }
+        #listen::after { content: ''; position: absolute; width: 68px; height: 68px; border-radius: 50%; background: var(--blue); transition: transform .25s, background .25s }
+        #listen:hover::after { transform: scale(1.07); background: var(--ink) }
+        .volume { gap: 10px; border-left: 1px solid var(--rule); padding-left: 24px }
+        #volume { cursor: pointer; width: 124px; height: 36px; margin: 0; accent-color: var(--blue) }
+        #volume { appearance: none; background: linear-gradient(to right,var(--blue) var(--level,100%),var(--rule) 0) center / 100% 2px no-repeat }
+        #volume::-webkit-slider-thumb { appearance: none; background: var(--blue); width: 4px; height: 18px }
+        #volume::-moz-range-thumb { background: var(--blue); width: 4px; height: 18px; border: 0; border-radius: 0 }
+        #mute[aria-pressed=true] path:last-child { d: path("M16 9l6 6m0-6-6 6") }
+        .count { color: var(--muted); letter-spacing: .06em; margin-top: 16px }
+        details,#hostCard,#playbackMessage:not(:empty) { width: min(90%,640px); margin: 16px auto 0 }
+        summary { cursor: pointer; color: var(--blue) }
+        audio { width: 100%; margin-top: 12px }
+        #hostCard { font: italic 26px/1.3 'Instrument Serif',Georgia,serif }
+        #playbackMessage,#message { color: var(--gold) }
+        .desk { width: min(88%,960px); margin: clamp(38px,6vh,86px) auto 70px }
+        .switch { scroll-margin-top: 24px; justify-content: space-between; border-block: 1px solid var(--rule); padding: 12px 0; gap: 14px }
+        .switch a { font: 600 31px/1.4 'Dancing Script',cursive; color: var(--muted) }
+        .switch a[aria-current] { color: var(--ink) }
+        .switch a:not([aria-current]) { color: var(--blue) }
+        .switch a:not([aria-current])::before { content: '> ' / ''; display: inline-block; margin-right: .32em; transition: transform .2s }
+        .switch a:hover::before { transform: translateX(.16em) }
+        .switch a:hover { color: var(--ink) }
+        #queue { margin: 14px 0; color: var(--muted) }
+        #queueCount,.index { color: var(--gold) }
+        label { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--blue); margin-top: 22px }
+        #search { width: 100%; height: 56px; outline: none; font-size: 20px }
+        #search::placeholder { color: var(--muted) }
+        label:focus-within { border-color: var(--gold) }
+        #empty,#message:not(:empty) { margin-top: 18px }
+        li { display: flex; align-items: baseline; gap: 22px; padding: 16px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere }
+        li strong { font: 400 30px/1.1 'Instrument Serif',Georgia,serif }
+        li small { color: var(--muted); font-size: 16px; margin-left: auto; text-align: right }
+        li button { color: var(--blue); margin-left: auto; padding: 6px }
+        li button:hover { text-decoration: underline }
+        footer { justify-content: space-between; flex-wrap: wrap; gap: 12px; border-top: 1px solid var(--rule); padding: 22px 0; color: var(--muted); text-transform: none; letter-spacing: 0 }
+        footer a,dialog a { text-decoration: underline; text-underline-offset: 4px }
+        dialog { background: var(--paper); color: var(--ink); width: min(470px,92vw); padding: 32px; border: 1px solid var(--rule) }
+        dialog::backdrop { background: #000b }
+        dialog button { float: right; font-size: 24px }
+        dialog h2 { font: italic 42px/1 'Instrument Serif',serif; color: var(--blue) }
+        dialog p { margin-top: 1em }
+        @media(max-width:740px) {
+            header { grid-template-columns: 1fr auto; padding: 16px 0 }
+            h1 { font-size: 29px; grid-row: 1; grid-column: 1 }
+            .home { display: none }
+            nav { gap: 10px; font-size: 14px }
+            .hero { padding-top: 44px }
+            .song { margin-top: 22px }
+            #nowArtist { margin-top: 16px }
+            .dial { margin-top: 36px }
+            .controls { gap: 16px; margin-top: 10px }
+            #listen { font-size: 30px; gap: 10px }
+            #listen::after { width: 54px; height: 54px }
+            #listen::before { border-width: 10px 0 10px 16px; margin: 17px 16px 17px 22px }
+            #listen.active::before { margin: 18px }
+            .volume { padding-left: 10px; gap: 4px }
+            #volume { width: min(23vw,110px) }
+            .desk { width: 91%; margin-bottom: 40px }
+            .switch a { font-size: clamp(22px,6vw,28px) }
+            li { gap: 12px }
+            li strong { font-size: 24px }
+            li small { font-size: 14px }
+            footer { flex-direction: column }
+        }
+        @media(prefers-reduced-motion: reduce) {
+            *,*::before,*::after { animation: none !important; transition: none !important }
         }
     </style>
 </head>
-
 <body>
-    <div class="shell">
-        <header class="masthead"><span class="small-name">RadiObama / online</span>
-            <p>Broadcasting from obama head</p>
-            <nav aria-label="Main navigation"><a href="#now-playing">Listen</a><a href="#requests">Requests</a><a
-                    href="/admin">Admin</a></nav>
-        </header>
-        <main>
-            <section class="hero">
-                <div class="hero-copy"><span class="issue">obama</span>
-                    <h1>Radi<span>Obama</span></h1>
-                    <p class="tagline">obama but radio or wait better yet radiobama</p>
-                    <p class="intro">obamsa osongs</p>
-                    <div class="hero-actions"><button id="listen" class="listen" type="button">▶ Listen live</button><a
-                            href="#requests" class="jump">Make a request ↗</a></div>
+    <header>
+        <a class="home" href="https://shantry.com/"><span>↖</span> SHANTRY</a>
+        <h1><a href="#now-playing"><em>Radi</em>Obama</a></h1>
+        <nav aria-label="Station">
+            <button onclick="document.getElementById('info').showModal()">Station info</button>
+            <button id="themeToggle" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button>
+        </nav>
+    </header>
+    <main>
+        <section class="hero" id="now-playing" aria-label="Now playing">
+            <div class="status"><span id="liveDot" class="dot idle"></span><span id="nowState">Standing by</span></div>
+            <div class="song" aria-live="polite" aria-atomic="true">
+                <h2 id="nowTitle">Connecting…</h2>
+                <p id="nowArtist">RadiObama</p>
+            </div>
+            <div class="dial">
+                <div class="scale" aria-hidden="true"></div>
+                <time class="time" aria-label="Elapsed broadcast time">--:--</time>
+            </div>
+            <div class="controls">
+                <button id="listen">Listen live</button>
+                <div class="volume">
+                    <button id="mute" aria-label="Mute" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h4l6-5v16l-6-5H2Z" fill="currentColor"/><path d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
+                    <input type="range" min="0" max="1" step=".01" value="1" id="volume" aria-label="Volume">
                 </div>
-                <div class="art" aria-hidden="true">
-                    <div class="disc"></div><span class="art-note">call obama</span>
-                </div>
+            </div>
+            <details id="advanced" hidden>
+                <summary>Audio controls</summary>
+                <audio id="audio" controls aria-label="RadiObama live stream"></audio>
+            </details>
+            <p id="playbackMessage" role="status"></p>
+            <div id="hostCard" hidden><p id="host"></p></div>
+            <p class="count"><span id="listeners">—</span> listening</p>
+        </section>
+        <div class="desk">
+            <div class="switch">
+                <a id="history-heading" href="#history" aria-current="true">Recently played</a>
+                <a id="request-heading" href="#requests">Request a song</a>
+            </div>
+            <section id="requests" aria-labelledby="request-heading">
+                <label>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="m16 16 6 6"/></svg>
+                    <input id="search" type="search" aria-label="Search the station library" placeholder="Search by song or artist" autocomplete="off">
+                </label>
+                <p id="queue"><strong id="queueCount">—</strong> in the queue</p>
+                <p id="searchHint" aria-live="polite"></p>
+                <p id="message" role="status"></p>
+                <ul id="tracks"></ul>
             </section>
-            <div class="strip">
-                <div class="status"><span id="liveDot" class="dot idle"></span><span id="nowState">STANDING BY</span>
-                </div>
-                <div class="numbers"><span><strong id="listeners">0</strong> listening</span><span><strong
-                            id="queueCount">0</strong> in the queue</span></div>
-            </div>
-            <div class="content">
-                <section class="onair" id="now-playing" aria-label="Now playing"><span class="kicker">On the air</span>
-                    <h2 id="nowTitle">Warming up...</h2>
-                    <p id="nowArtist" class="artist">RadiObama</p>
-                    <p class="player-label">The obama radio</p><audio id="audio" controls
-                        aria-label="RadiObama live stream"></audio>
-                    <p class="hint">On iPhone, listen here in Safari. Or use the <a href="/hls/live.m3u8">direct
-                            stream</a> in a radio app.</p>
-                    <div id="hostCard" class="host-card" hidden><strong>A word from the host</strong>
-                        <p id="host"></p>
-                    </div>
-                </section>
-                <section class="request" id="requests" aria-labelledby="request-heading"><span class="kicker">Your
-                        turn</span>
-                    <h2 id="request-heading">song requests</h2>
-                    <p class="request-copy">search the list for a song</p><label
-                        class="search-label" for="search">Song or artist</label>
-                    <div class="search-wrap"><svg width="19" height="19" viewBox="0 0 24 24" fill="none"
-                            stroke="currentColor" stroke-width="2" aria-hidden="true">
-                            <circle cx="11" cy="11" r="7"></circle>
-                            <path d="m16 16 5 5"></path>
-                        </svg><input id="search" type="search" placeholder="Try a song or artist" autocomplete="off">
-                    </div>
-                    <p id="searchHint"></p>
-                    <p id="message" role="status"></p>
-                    <ul id="tracks"></ul>
-                </section>
-            </div>
-        </main>
-        <footer class="footer"><span>RadiObama.</span><span>obamna</span></footer>
-    </div>
+            <section id="history" aria-labelledby="history-heading">
+                <ol id="recent"></ol>
+                <p id="empty">Past songs will appear here after the first track.</p>
+            </section>
+        </div>
+    </main>
+    <footer>
+            <span>RadiObama by <a href="https://shantry.com/">Shantry</a></span><span>Host segments use a synthetic voice.</span>
+            <span><a href="/hls/live.m3u8">Direct stream</a> · <a href="/admin">Admin</a> · <a href="https://shantry.com/privacy/index.html#radiobama" rel="noreferrer">Privacy</a> · <a href="https://shantry.com/terms/index.html#radiobama" rel="noreferrer">Terms</a></span>
+    </footer>
+    <dialog id="info" aria-labelledby="stationTitle">
+        <form method="dialog"><button aria-label="Close">×</button></form>
+        <h2 class="heading" id="stationTitle">Station info</h2>
+        <p>Obama but radio.</p>
+        <p>One continuous broadcast from Shantry. Everyone hears the same song, even if you tune in halfway through the guitar solo.</p>
+        <p>The dial counts from the start of the track at the station. Your stream can run a few seconds behind.</p>
+        <p>Each song gets one spin per shuffle. Requests jump ahead of the random picks, in the order they came in. The queue holds 20 songs.</p>
+        <p>The host uses a synthetic voice. Barack Obama isn’t behind the mic.</p>
+        <p><a href="/hls/live.m3u8">Direct stream</a></p>
+    </dialog>
     <script src="/vendor/hls.light.min.js"></script>
     <script>
+        const themeToggle = document.getElementById('themeToggle');
+        function updateTheme() {
+            const dark = document.documentElement.dataset.theme === 'dark';
+            themeToggle.title = dark ? 'Light mode' : 'Dark mode';
+            themeToggle.setAttribute('aria-label', themeToggle.title);
+            document.querySelector('meta[name="theme-color"]').content = dark ? '#090d11' : '#f4f0e6';
+        }
+        themeToggle.addEventListener('click', () => {
+            const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+            document.documentElement.dataset.theme = theme;
+            updateTheme();
+            try {
+                localStorage.setItem('radiobama-theme', theme);
+            } catch {}
+        });
+        updateTheme();
+        themeToggle.hidden = false;
 
-
-        let socket, media, buffer, hls, chunks = [], playing = false;
-        const audio = document.getElementById('audio'), button = document.getElementById('listen');
-        function append() { if (!buffer || buffer.updating || !chunks.length) return; try { buffer.appendBuffer(chunks.shift()) } catch (e) { document.getElementById('message').textContent = 'Playback error: ' + e.message; stop() } }
-        function stop() { playing = false; button.textContent = '▶ Listen live'; socket?.close(); socket = null; hls?.destroy(); hls = null; audio.pause(); audio.removeAttribute('src'); audio.load(); chunks = []; buffer = null; if (media) { URL.revokeObjectURL(media.url); media = null } }
-        function start() { document.getElementById('message').textContent = ''; if (audio.canPlayType('application/vnd.apple.mpegurl')) { playing = true; button.textContent = '■ Stop'; audio.src = '/hls/live.m3u8'; audio.play().catch(() => { document.getElementById('message').textContent = 'Stream is starting; try again in a few seconds' }); return } if (window.Hls && Hls.isSupported()) { playing = true; button.textContent = '■ Stop'; hls = new Hls({ liveSyncDurationCount: 2, liveMaxLatencyDurationCount: 5 }); hls.on(Hls.Events.MEDIA_ATTACHED, () => hls?.loadSource('/hls/live.m3u8')); hls.on(Hls.Events.MANIFEST_PARSED, () => { if (playing) audio.play().catch(() => { document.getElementById('message').textContent = 'Press play in the audio controls to start listening.' }) }); hls.on(Hls.Events.ERROR, (_event, data) => { if (!playing) return; if (data.fatal) { document.getElementById('message').textContent = 'Stream connection lost. Press Listen live to retry.'; stop() } }); hls.attachMedia(audio); audio.play().catch(() => { if (playing) document.getElementById('message').textContent = 'Press play in the audio controls to start listening.' }); return } if (!window.MediaSource || !MediaSource.isTypeSupported('audio/mpeg')) { document.getElementById('message').textContent = 'This browser cannot play the live stream.'; return } playing = true; button.textContent = '■ Stop'; media = new MediaSource(); media.url = URL.createObjectURL(media); audio.src = media.url; media.addEventListener('sourceopen', () => { if (!playing) return; buffer = media.addSourceBuffer('audio/mpeg'); buffer.addEventListener('updateend', () => { if (buffer.buffered.length && buffer.buffered.start(0) < audio.currentTime - 30 && !buffer.updating) { try { buffer.remove(0, audio.currentTime - 30); return } catch (e) { } } append() }); socket = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/live'); socket.binaryType = 'arraybuffer'; socket.onmessage = e => { if (chunks.length < 200) chunks.push(e.data); append() }; socket.onclose = () => { if (playing) { document.getElementById('message').textContent = 'Connection lost; reconnecting…'; stop(); setTimeout(start, 2000) } }; audio.play().catch(() => { }) }, { once: true }) }
-        button.onclick = () => playing ? stop() : start();
+        let socket,
+            media,
+            buffer,
+            hls,
+            chunks = [],
+            playing = false;
+        const audio = document.getElementById('audio'),
+            button = document.getElementById('listen');
+        function append() {
+            if (!buffer || buffer.updating || !chunks.length) return;
+            try {
+                buffer.appendBuffer(chunks.shift());
+            } catch (e) {
+                document.getElementById('playbackMessage').textContent = 'Playback error: ' + e.message;
+                stop();
+            }
+        }
+        function stop() {
+            playing = false;
+            button.textContent = 'Listen live';
+            button.classList.remove('active');
+            advanced.hidden = true;
+            advanced.open = false;
+            if (socket) {
+                socket.onclose = null;
+                socket.close();
+            }
+            socket = null;
+            hls?.destroy();
+            hls = null;
+            audio.pause();
+            audio.removeAttribute('src');
+            audio.load();
+            chunks = [];
+            buffer = null;
+            if (media) {
+                URL.revokeObjectURL(media.url);
+                media = null;
+            }
+        }
+        function start() {
+            document.getElementById('playbackMessage').textContent = '';
+            if (audio.canPlayType('application/vnd.apple.mpegurl')) {
+                playing = true;
+                button.textContent = 'Stop live';
+                button.classList.add('active');
+                audio.src = '/hls/live.m3u8';
+                audio.play().catch(() => {
+                    if (!playing) return;
+                    stop();
+                    document.getElementById('playbackMessage').textContent =
+                        'Stream is starting. Try again in a few seconds.';
+                });
+                return;
+            }
+            if (window.Hls && Hls.isSupported()) {
+                playing = true;
+                button.textContent = 'Stop live';
+                button.classList.add('active');
+                hls = new Hls({ liveSyncDurationCount: 2, liveMaxLatencyDurationCount: 5 });
+                hls.on(Hls.Events.MEDIA_ATTACHED, () => hls?.loadSource('/hls/live.m3u8'));
+                hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                    if (playing)
+                        audio.play().catch(() => {
+                            if (!playing) return;
+                            advanced.hidden = false;
+                            advanced.open = true;
+                            document.getElementById('playbackMessage').textContent =
+                                'Press play in the audio controls to start listening.';
+                        });
+                });
+                hls.on(Hls.Events.ERROR, (_event, data) => {
+                    if (!playing) return;
+                    if (data.fatal) {
+                        document.getElementById('playbackMessage').textContent =
+                            'Stream connection lost. Press Listen live to retry.';
+                        stop();
+                    }
+                });
+                hls.attachMedia(audio);
+                audio.play().catch(() => {
+                    if (!playing) return;
+                    advanced.hidden = false;
+                    advanced.open = true;
+                    document.getElementById('playbackMessage').textContent =
+                        'Press play in the audio controls to start listening.';
+                });
+                return;
+            }
+            if (!window.MediaSource || !MediaSource.isTypeSupported('audio/mpeg')) {
+                document.getElementById('playbackMessage').textContent = 'This browser cannot play the live stream.';
+                return;
+            }
+            playing = true;
+            button.textContent = 'Stop live';
+            button.classList.add('active');
+            media = new MediaSource();
+            media.url = URL.createObjectURL(media);
+            audio.src = media.url;
+            media.addEventListener(
+                'sourceopen',
+                () => {
+                    if (!playing) return;
+                    buffer = media.addSourceBuffer('audio/mpeg');
+                    buffer.addEventListener('updateend', () => {
+                        if (
+                            buffer.buffered.length &&
+                            buffer.buffered.start(0) < audio.currentTime - 30 &&
+                            !buffer.updating
+                        ) {
+                            try {
+                                buffer.remove(0, audio.currentTime - 30);
+                                return;
+                            } catch (e) {}
+                        }
+                        append();
+                    });
+                    socket = new WebSocket(
+                        (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/live',
+                    );
+                    socket.binaryType = 'arraybuffer';
+                    socket.onmessage = (e) => {
+                        if (chunks.length < 200) chunks.push(e.data);
+                        append();
+                    };
+                    socket.onclose = () => {
+                        if (playing) {
+                            document.getElementById('playbackMessage').textContent = 'Connection lost; reconnecting…';
+                            stop();
+                            setTimeout(() => {
+                                if (!playing) start();
+                            }, 2000);
+                        }
+                    };
+                    audio.play().catch(() => {
+                        if (playing) {
+                            advanced.hidden = false;
+                            advanced.open = true;
+                        }
+                    });
+                },
+                { once: true },
+            );
+        }
+        button.onclick = () => (playing ? stop() : start());
         let catalog = [];
-        const search = document.getElementById('search'), results = document.getElementById('tracks'), hint = document.getElementById('searchHint'), message = document.getElementById('message');
-        function rank(track, query) { const label = track.label.toLocaleLowerCase(), terms = query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean); if (!terms.length) return -1; const parts = label.split(' — '), artist = parts.length > 1 ? parts[0] : '', title = parts.length > 1 ? parts.slice(1).join(' — ') : label; if (!terms.every(term => label.includes(term))) return -1; let score = 0; for (const term of terms) { if (title === term) score += 100; else if (title.startsWith(term)) score += 60; else if (title.split(/\W+/).some(word => word.startsWith(term))) score += 35; else if (title.includes(term)) score += 20; if (artist === term) score += 35; else if (artist.startsWith(term)) score += 20; else if (artist.split(/\W+/).some(word => word.startsWith(term))) score += 12; else if (artist.includes(term)) score += 5 } return score }
-        function renderResults() { results.replaceChildren(); const query = search.value.trim(); if (!query) { hint.textContent = 'Type a song or artist to see requests.'; return } const matches = catalog.map(track => ({ ...track, score: rank(track, query) })).filter(track => track.score >= 0).sort((a, b) => b.score - a.score || a.label.localeCompare(b.label)).slice(0, 10); if (!matches.length) { hint.textContent = 'No matching songs in the station library.'; return } hint.textContent = matches.length === 10 ? 'Showing the 10 best matches. Keep typing to narrow them down.' : ''; for (const track of matches) { const li = document.createElement('li'), name = document.createElement('span'), request = document.createElement('button'); name.textContent = track.label; request.textContent = 'Request'; request.setAttribute('aria-label', 'Request ' + track.label); request.onclick = async () => { request.disabled = true; try { const r = await fetch('/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: track.id }) }); const data = await r.json(); message.textContent = r.ok ? 'Added to queue at #' + data.position : data.error || 'Could not add request' } catch (e) { message.textContent = 'Could not add request' } finally { request.disabled = false } }; li.append(name, request); results.append(li) } }
-        search.addEventListener('input', renderResults);
-        async function refresh() { try { const s = await (await fetch('/status')).json(); const onAir = Boolean(s.now_playing), hosting = s.now_playing?.startsWith('host-cache/'), label = onAir && !hosting ? (s.labels?.[s.now_playing.replace(/^music\//, '')] || s.now_playing.replace(/^music\//, '')) : ''; const parts = label.split(' — '); document.getElementById('nowTitle').textContent = hosting ? 'Obama is on air' : onAir ? (parts.length > 1 ? parts.slice(1).join(' — ') : label) : 'The station is warming up'; document.getElementById('nowArtist').textContent = hosting ? 'Your host is introducing the next song' : onAir && parts.length > 1 ? parts[0] : 'RadiObama'; document.getElementById('nowState').textContent = onAir ? 'ON AIR' : 'STANDING BY'; document.getElementById('liveDot').classList.toggle('idle', !onAir); document.getElementById('host').textContent = hosting ? (s.host_text || '') : ''; document.getElementById('hostCard').hidden = !hosting || !s.host_text; document.getElementById('listeners').textContent = s.listeners; document.getElementById('queueCount').textContent = s.requests_waiting; catalog = s.tracks.map(id => ({ id, label: s.labels?.[id] || id.replace(/^.*\//, '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ') })); renderResults() } catch (e) { message.textContent = 'Could not reach station' } } refresh(); setInterval(refresh, 10000)
+        audio.addEventListener('error', () => {
+            if (!playing) return;
+            stop();
+            document.getElementById('playbackMessage').textContent = 'Connection lost. Press Listen live to retry.';
+        });
+        const search = document.getElementById('search'),
+            results = document.getElementById('tracks'),
+            hint = document.getElementById('searchHint'),
+            message = document.getElementById('message');
+        function rank(track, query) {
+            const label = track.label.toLocaleLowerCase(),
+                terms = query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
+            if (!terms.length) return -1;
+            const parts = label.split(' — '),
+                artist = parts.length > 1 ? parts[0] : '',
+                title = parts.length > 1 ? parts.slice(1).join(' — ') : label;
+            if (!terms.every((term) => label.includes(term))) return -1;
+            let score = 0;
+            for (const term of terms) {
+                if (title === term) score += 100;
+                else if (title.startsWith(term)) score += 60;
+                else if (title.split(/\W+/).some((word) => word.startsWith(term))) score += 35;
+                else if (title.includes(term)) score += 20;
+                if (artist === term) score += 35;
+                else if (artist.startsWith(term)) score += 20;
+                else if (artist.split(/\W+/).some((word) => word.startsWith(term))) score += 12;
+                else if (artist.includes(term)) score += 5;
+            }
+            return score;
+        }
+        function renderResults() {
+            results.replaceChildren();
+            const query = search.value.trim();
+            if (!query) {
+                hint.textContent = '';
+                return;
+            }
+            const matches = catalog
+                .map((track) => ({ ...track, score: rank(track, query) }))
+                .filter((track) => track.score >= 0)
+                .sort((a, b) => b.score - a.score || a.label.localeCompare(b.label))
+                .slice(0, 10);
+            if (!matches.length) {
+                hint.textContent = 'No matching songs in the station library.';
+                return;
+            }
+            hint.textContent =
+                matches.length === 10 ? 'Showing the 10 best matches. Keep typing to narrow them down.' : '';
+            for (const track of matches) {
+                const li = document.createElement('li'),
+                    name = document.createElement('span'),
+                    request = document.createElement('button');
+                name.textContent = track.label;
+                request.type = 'button';
+                request.textContent = 'Request';
+                request.setAttribute('aria-label', 'Request ' + track.label);
+                request.onclick = async () => {
+                    request.disabled = true;
+                    try {
+                        const r = await fetch('/request', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ track: track.id }),
+                        });
+                        const data = await r.json();
+                        if (r.ok) document.getElementById('queueCount').textContent = data.position;
+                        message.textContent = r.ok
+                            ? 'Added to queue at #' + data.position
+                            : data.error || 'Could not add request';
+                    } catch (e) {
+                        message.textContent = 'Could not add request';
+                    } finally {
+                        request.disabled = false;
+                    }
+                };
+                li.append(name, request);
+                results.append(li);
+            }
+        }
+        search.addEventListener('input', () => {
+            message.textContent = '';
+            renderResults();
+        });
+        const advanced = document.getElementById('advanced');
+        const volume = document.getElementById('volume');
+        const mute = document.getElementById('mute');
+        volume.oninput = () => {
+            audio.volume = Number(volume.value);
+            audio.muted = false;
+        };
+        mute.onclick = () => {
+            if (!audio.volume) {
+                audio.volume = 1;
+                audio.muted = false;
+            } else audio.muted = !audio.muted;
+        };
+        audio.onvolumechange = () => {
+            volume.value = audio.muted ? 0 : audio.volume;
+            volume.style.setProperty('--level', Number(volume.value) * 100 + '%');
+            mute.setAttribute('aria-pressed', String(audio.muted || !audio.volume));
+        };
+        audio.onplaying = () => {
+            advanced.hidden = false;
+            document.getElementById('playbackMessage').textContent = '';
+        };
+
+        function splitLabel(label) {
+            const parts = label.split(' — ');
+            const artist = parts.length > 1 ? parts.shift() : '';
+            return { artist, title: parts.join(' — ') };
+        }
+        function showRecent(labels) {
+            const list = document.getElementById('recent');
+            document.getElementById('empty').hidden = labels.length > 0;
+            list.replaceChildren();
+            labels.forEach((label, index) => {
+                const song = splitLabel(label);
+                const row = document.createElement('li');
+                const number = document.createElement('span');
+                number.className = 'index';
+                number.textContent = String(index + 1).padStart(2, '0');
+                const title = document.createElement('strong');
+                title.textContent = song.title;
+                const artist = document.createElement('small');
+                artist.textContent = song.artist;
+                row.append(number, title, artist);
+                list.append(row);
+            });
+        }
+
+        const title = document.getElementById('nowTitle');
+        const artist = document.getElementById('nowArtist');
+        const state = document.getElementById('nowState');
+        const dot = document.getElementById('liveDot');
+        // The needle follows station time, independent of local playback or HLS latency.
+        const dial = document.querySelector('.dial');
+        const scale = dial.querySelector('.scale');
+        const clock = dial.querySelector('time');
+        const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+        const pad = value => String(value).padStart(2, '0');
+        const stamp = seconds => pad(Math.floor(seconds / 60)) + ':' + pad(seconds % 60);
+        let since = 0, lastTick, step, radius, motion;
+        function resizeDial() {
+            step = Math.max(9, Math.min(16, dial.clientWidth / 86));
+            radius = Math.ceil(dial.clientWidth / (2 * step)) + 10;
+            scale.style.setProperty('--step', step + 'px');
+            lastTick = null;
+            drawDial();
+        }
+        function drawDial() {
+            const elapsed = since ? Math.max(0, Date.now() / 1000 - since) : 0;
+            const second = Math.floor(elapsed);
+            const base = reduceMotion.matches ? second : second - second % 10;
+            const display = since ? stamp(second) : '--:--';
+            if (clock.textContent !== display) {
+                clock.textContent = display;
+                clock.setAttribute('aria-label', 'Elapsed broadcast time ' + display);
+            }
+            if (lastTick !== base) {
+                const ticks = document.createDocumentFragment();
+                for (let i = -radius; i <= radius; i++) {
+                    const value = base + i;
+                    const tick = document.createElement('div');
+                    tick.className = i < 0 ? 'tick past' : 'tick';
+                    if (value % 10 === 0) {
+                        tick.classList.add('major');
+                        const label = document.createElement('span');
+                        if (value >= 0) label.textContent = stamp(value);
+                        tick.append(label);
+                    } else if (value % 5 === 0) tick.classList.add('half');
+                    ticks.append(tick);
+                }
+                scale.replaceChildren(ticks);
+                lastTick = base;
+                motion?.cancel();
+                const translate = offset => 'translateX(' + -(radius + offset) * step + 'px)';
+                scale.style.transform = translate(0);
+                if (since && !reduceMotion.matches && scale.animate) {
+                    motion = scale.animate(
+                        [{transform: translate(elapsed - base)}, {transform: translate(10)}],
+                        {duration: (base + 10 - elapsed) * 1000, fill: 'forwards'}
+                    );
+                }
+            }
+        }
+        resizeDial();
+        new ResizeObserver(resizeDial).observe(dial);
+        reduceMotion.addEventListener('change', resizeDial);
+        document.addEventListener('visibilitychange', resizeDial);
+        setInterval(() => { if (!document.hidden) drawDial(); }, 200);
+
+        const requests = document.getElementById('requests');
+        const historyPanel = document.getElementById('history');
+        const switcher = document.querySelector('.switch');
+        function showPanel(hash, scroll) {
+            const requesting = hash === '#requests';
+            requests.hidden = !requesting;
+            historyPanel.hidden = requesting;
+            for (const link of switcher.querySelectorAll('a')) {
+                if (link.hash === hash) link.setAttribute('aria-current','true');
+                else link.removeAttribute('aria-current');
+            }
+            if (scroll) {
+                switcher.scrollIntoView({block:'start'});
+                if (requesting) search.focus({preventScroll:true});
+            }
+        }
+        function followHash() {
+            if (location.hash === '#requests' || location.hash === '#history') showPanel(location.hash,true);
+            else showPanel('#history',false);
+        }
+        window.addEventListener('hashchange',followHash);
+        switcher.addEventListener('click', event => {
+            if (event.target.hash === location.hash) {
+                event.preventDefault();
+                followHash();
+            }
+        });
+        followHash();
+
+        // Fit short names on one line and give longer titles room for a balanced break.
+        const songArea = document.querySelector('.song');
+        function fitSong() {
+            const width = songArea.clientWidth;
+            const max = Math.min(210, width * (width < 650 ? .28 : .168));
+            const min = Math.min(max, Math.max(34, width * .052));
+            let size = max;
+            title.style.fontSize = size + 'px';
+            title.style.whiteSpace = 'nowrap';
+            const measured = title.scrollWidth;
+            if (measured > width) {
+                const fit = max * width / measured;
+                size = fit >= max * .66 ? fit : Math.min(max, Math.max(min, fit * 1.68));
+            }
+            const longest = Math.max(...title.textContent.split(/\s+/).map(word => word.length));
+            if (longest > 8) size = Math.min(size, Math.max(min, width * 1.96 / longest));
+            title.style.whiteSpace = '';
+            title.style.fontSize = size + 'px';
+            while (title.offsetHeight > size * 2.1 && size > min) {
+                size = Math.max(min,size * .94);
+                title.style.fontSize = size + 'px';
+            }
+        }
+        let fittedWidth;
+        new ResizeObserver(() => {
+            if (songArea.clientWidth !== fittedWidth) {
+                fittedWidth = songArea.clientWidth;
+                fitSong();
+            }
+        }).observe(songArea);
+        document.fonts.ready.then(fitSong);
+
+        let lastCatalog;
+        async function refresh() {
+            try {
+                const response = await fetch('/status');
+                if (!response.ok) throw new Error();
+                const s = await response.json();
+                const current = s.now_playing || '';
+                const hosting = current.startsWith('host-cache/');
+                const id = current.replace(/^music\//, '');
+                const song = splitLabel(s.labels?.[id] || id);
+                const name = hosting ? 'Obama is on air' : song.title || 'Waiting for music';
+                const by = hosting ? 'Host break' : song.artist || 'RadiObama';
+                if (title.textContent !== name || artist.textContent !== by) {
+                    title.textContent = name;
+                    artist.textContent = by;
+                    fitSong();
+                    songArea.classList.remove('arrival');
+                    void songArea.offsetWidth;
+                    songArea.classList.add('arrival');
+                }
+                if (since !== s.since || !current) {
+                    since = current ? s.since : 0;
+                    lastTick = null;
+                    drawDial();
+                }
+                state.textContent = current ? 'On air' : 'Standing by';
+                dot.classList.toggle('idle', !current);
+                document.getElementById('host').textContent = hosting ? s.host_text || '' : '';
+                document.getElementById('hostCard').hidden = !hosting || !s.host_text;
+                document.getElementById('listeners').textContent = s.listeners;
+                document.getElementById('queueCount').textContent = s.requests_waiting;
+                showRecent(s.recent || []);
+                const signature = JSON.stringify([s.tracks, s.labels]);
+                if (signature !== lastCatalog) {
+                    lastCatalog = signature;
+                    catalog = s.tracks.map((id) => ({
+                        id,
+                        label:
+                            s.labels?.[id] ||
+                            id
+                                .replace(/^.*\//, '')
+                                .replace(/\.[^.]+$/, '')
+                                .replace(/[_-]+/g, ' '),
+                    }));
+                    renderResults();
+                }
+            } catch {
+                since = 0;
+                lastTick = null;
+                state.textContent = 'Status offline';
+                dot.classList.add('idle');
+                title.textContent = 'Reconnecting…';
+                artist.textContent = 'RadiObama';
+                fitSong();
+                document.getElementById('hostCard').hidden = true;
+            } finally {
+                setTimeout(refresh, 10000);
+            }
+        }
+        refresh();
     </script>
 </body>
-
 </html>

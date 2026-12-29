@@ -1,0 +1,71 @@
+# Imported by the Home Hub Caddy instance. Backends stay on loopback.
+(lan_media) {
+    bind 192.168.1.222
+    tls internal
+    @outside not remote_ip 192.168.1.0/24 10.77.0.0/24
+    respond @outside 403
+}
+
+https://192.168.1.222:5055 {
+    import lan_media
+    reverse_proxy 127.0.0.1:5055
+}
+
+https://192.168.1.222:7878 {
+    import lan_media
+    reverse_proxy 127.0.0.1:7878 {
+        header_down Location ^http://192[.]168[.]1[.]222:7878(/.*)$ https://192.168.1.222:7878$1
+    }
+}
+
+https://192.168.1.222:8989 {
+    import lan_media
+    reverse_proxy 127.0.0.1:8989 {
+        header_down Location ^http://192[.]168[.]1[.]222:8989(/.*)$ https://192.168.1.222:8989$1
+    }
+}
+
+https://192.168.1.222:8686 {
+    import lan_media
+    reverse_proxy 127.0.0.1:8686 {
+        header_down Location ^http://192[.]168[.]1[.]222:8686(/.*)$ https://192.168.1.222:8686$1
+    }
+}
+
+https://192.168.1.222:9696 {
+    import lan_media
+    reverse_proxy 127.0.0.1:9696 {
+        header_down Location ^http://192[.]168[.]1[.]222:9696(/.*)$ https://192.168.1.222:9696$1
+    }
+}
+
+https://192.168.1.222:9117 {
+    import lan_media
+    reverse_proxy 127.0.0.1:9117
+}
+
+https://192.168.1.222:8080 {
+    import lan_media
+    reverse_proxy 127.0.0.1:8080
+}
+
+https://192.168.1.222:8081 {
+    import lan_media
+    reverse_proxy 127.0.0.1:8081
+}
+
+https://192.168.1.222:8008 {
+    import lan_media
+    reverse_proxy 127.0.0.1:8008
+}
+
+https://192.168.1.222:9443 {
+    import lan_media
+    reverse_proxy https://127.0.0.1:9443 {
+        header_up Host {http.request.hostport}
+        transport http {
+            # Portainer presents a self-signed certificate on host loopback.
+            tls_insecure_skip_verify
+        }
+    }
+}

@@ -1,3 +1,15 @@
+# Home VPN
+
+## WireGuard (IPv4)
+
+The home server currently runs `wg-quick@wg0.service` on UDP 51820, with tunnel address 10.77.0.1/24 and iPhone peer address 10.77.0.2/32. The router should forward external UDP 51821 to internal UDP 51820 at 192.168.1.222. The client endpoint uses the home public IPv4 address and port 51821. The private configuration lives at `/etc/wireguard/wg0.conf`; preserve it across migrations.
+
+For a fresh installation, install the Ubuntu `wireguard` package and run `sudo bash vpn-setup/install-wireguard-home.sh PHONE_PUBLIC_KEY` from the repository root. It refuses to overwrite an existing configuration. Update the iPhone peer public key to the server public key printed by the script. The installer enables IPv4 forwarding, NAT via eno1 and the systemd service.
+
+To add a phone to the running server, run `sudo bash vpn-setup/add-wireguard-phone.sh PUBLIC_IPV4` from the repository root, using the home's current public IPv4. This allocates an unused tunnel address, backs up the server configuration, and adds the peer without restarting WireGuard. The private import file is `~/Home-New-Phone.conf` (mode 600). If `qrencode` is installed, the script also displays a QR code for the WireGuard app. Import the file or scan the code privately. The existing peers keep their configurations, and the new profile routes IPv4 traffic through home.
+
+Check operation with `systemctl status wg-quick@wg0`, `sudo wg show wg0`, and `ss -lun '( sport = :51820 )'`. Test from cellular data and verify a recent handshake.
+
 # Mac to home VPN over TCP
 
 The installer adds OpenVPN on TCP 443 without changing WireGuard, SSH, or Docker rules. TCP 443 is free on the server as checked on November 2, 2026. It does not establish that the router forwards it or that the school permits it.

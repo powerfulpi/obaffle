@@ -2,8 +2,50 @@ const $ = selector => document.querySelector(selector);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date = seconds => seconds ? new Date(seconds * 1000).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : '—';
 const bytes = value => value >= 1024 ** 3 ? (value / 1024 ** 3).toFixed(1) + ' GB' : (value / 1024 ** 2).toFixed(1) + ' MB';
+let debugMode = false;
 let csrf = '', state = null, view = 'servers', polling = false, settingsLoaded = false, toastTimer, subscriptionSynced = false, selectedServerId = '';
 const titles = {servers:'Server room',console:'Server console',updates:'Pack updates',backups:'World backups',processes:'Process watches',settings:'Your settings'};
+
+// Change only when publishing a new set of panel release notes in #changes.
+const changelogId = 'server-stats-and-themes';
+const preferences = new Map();
+function preference(key, value) {
+  if (value !== undefined) preferences.set(key, value);
+  try {
+    if (value !== undefined) localStorage.setItem(key, value);
+    return localStorage.getItem(key) ?? preferences.get(key);
+  } catch { return preferences.get(key); }
+}
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $('#theme').textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+  $('meta[name="theme-color"]').content = theme === 'dark' ? '#14171d' : '#ebebeb';
+}
+applyTheme(preference('panel-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+$('#theme').onclick = () => {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  preference('panel-theme', theme);
+  applyTheme(theme);
+};
+
+function renderMetrics(stats = {}) {
+  const readings = [
+    ['TPS', stats.tps?.toFixed(1), 'Ticks per second'],
+    ['Players', stats.players == null ? null : stats.players + ' / ' + stats.capacity, 'Online / maximum'],
+    ['RAM', stats.memory == null ? null : bytes(stats.memory), 'Service memory usage'],
+    ['CPU', stats.cpu == null ? null : stats.cpu + '%', '100% equals one CPU core']
+  ];
+  $('#metrics').innerHTML = readings.map(([label, value, hint]) =>
+    `<div title="${hint}"><span>${label}</span><strong>${escapeHTML(value ?? '—')}</strong></div>`).join('');
+}
+let metricsRequest = 0;
+async function updateMetrics() {
+  const request = ++metricsRequest;
+  const server = state?.servers.find(s => s.id === selectedServerId);
+  if (debugMode || !server || server.status !== 'active' || view !== 'servers') return;
+  const stats = await api('/servers/' + server.id + '/metrics', {}).catch(() => ({}));
+  if (request === metricsRequest && server.id === selectedServerId && csrf) renderMetrics(stats);
+}
 
 async function api(path, body) {
   const options = {credentials:'same-origin',cache:'no-store'};
@@ -18,17 +60,28 @@ async function api(path, body) {
   return result;
 }
 function toast(message) { clearTimeout(toastTimer); $('#toast').textContent = message; $('#toast').hidden = false; toastTimer = setTimeout(() => $('#toast').hidden = true, 6000); }
-function showLogin() { csrf=''; state=null; subscriptionSynced=false; $('#shell').hidden=true; $('#login').hidden=false; }
+function showLogin() { csrf=''; $('#debug-notice').close(); $('#changes').close(); state=null; subscriptionSynced=false; $('#shell').hidden=true; $('#login').hidden=false; }
 function showShell() {
   if (new URLSearchParams(location.search).get('open') === 'obama') {
     location.replace('/obama/');
     return;
   }
-  $('#login').hidden=true; $('#shell').hidden=false; }
+  $('#login').hidden=true; $('#shell').hidden=false;
+  $('#debug-notice-banner').hidden = !debugMode;
+  if (debugMode) $('#debug-notice').showModal();
+  else showChangelog();
+}
+function showChangelog() {
+  if (csrf && preference('panel-changelog') !== changelogId) {
+    $('#changes').showModal();
+    preference('panel-changelog', changelogId);
+  }
+}
+$('#debug-notice').addEventListener('close', showChangelog);
 function busy() { return state?.jobs.some(j => j.status === 'running'); }
 function statusTag(status) {
   const healthy = ['active','up'].includes(status), failed = ['failed','down'].includes(status);
-  const labels = {active:'Running',inactive:'Stopped',failed:'Failed',up:'Up',down:'Down','not-installed':'Ready to set up','install-missing':'Installation files missing',activating:'Starting',deactivating:'Stopping',unknown:'Unknown'};
+  const labels = {active:'Running',inactive:'Stopped',failed:'Failed',up:'Up',down:'Down','not-installed':'Ready to set up','install-missing':'Installation files missing',activating:'Starting',deactivating:'Stopping',unknown:'Unknown',debug:'Debug mode'};
   return `<span class="status ${healthy?'up':failed?'down':''}">${escapeHTML(labels[status] || status)}</span>`;
 }
 function switchView(name) {
@@ -37,6 +90,7 @@ function switchView(name) {
   document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active',button.dataset.view === name));
   $('#page-title').textContent=titles[name];
   history.replaceState(null,'','#'+name);
+  if (name === 'servers' && state) updateMetrics();
   if (name === 'console') loadConsole().catch(error => toast(error.message));
 }
 function serverById(id) { const server=state?.servers.find(s => s.id === id); if (!server) throw new Error('Server is no longer available. Refresh the page.'); return server; }
@@ -105,8 +159,14 @@ function render() {
   $('#server-count').textContent=String(visibleServers.length);
   $('#server-list').innerHTML=visibleServers.length ? visibleServers.map(server=>`<button class="server-list-item ${server.id===selectedServerId?'selected':''}" data-select-server="${escapeHTML(server.id)}" aria-pressed="${server.id===selectedServerId}"><span class="server-avatar" aria-hidden="true">${escapeHTML(server.name.slice(0,1).toUpperCase())}</span><span class="server-list-copy"><strong>${escapeHTML(server.name)}</strong><small>${escapeHTML(server.version)}</small></span>${statusTag(server.status)}</button>`).join('') : '<p class="picker-empty">No servers match your search.</p>';
   $('#selected-server-title').textContent=state.servers.find(s=>s.id===selectedServerId)?.name || 'Server overview';
-  $('#summary').innerHTML=`<div class="summary-item"><strong>${running}<span> / ${state.servers.length}</span></strong><span>servers running</span></div><div class="summary-item"><strong>${state.watches.length}</strong><span>processes watched</span></div><div class="summary-item"><strong>${state.backups.length}</strong><span>saved snapshots</span></div>`;
-  $('#server-cards').innerHTML=visibleServers.filter(server=>server.id===selectedServerId).map(server => `<article class="panel server-card"><div class="card-top"><span class="pack-label">${escapeHTML(server.pack === 'atm10' ? 'MODDED · ATM10' : server.pack.toUpperCase() + ' · MINECRAFT')}</span>${statusTag(server.status)}</div><h3>${escapeHTML(server.name)}</h3><p class="description">${server.status==='install-missing' ? 'Reset setup to install a new copy of ATM10.' : server.installed ? 'Your world is ' + (server.status === 'active'?'online.':'waiting for you.') : 'A new world is waiting. Review the latest pack to get started.'}</p><div class="card-details"><span>VERSION<strong>${escapeHTML(server.version)}</strong></span><span>PORT<strong>${escapeHTML(server.port || 'From server settings')}</strong></span><span>BACKUPS<strong>${state.backups.filter(b=>b.server===server.id).length} saved</strong></span></div><div class="button-row">${server.status==='install-missing' ? `<button data-reset-install="${server.id}" class="primary" ${busy()?'disabled':''}>Reset to install state</button>` : server.installed ? `<button data-server-action="start" data-id="${server.id}" class="primary" ${busy()||server.status==='active'?'disabled':''}>Start</button><button data-server-action="stop" data-id="${server.id}" class="secondary" ${busy()||server.status!=='active'?'disabled':''}>Stop</button><button data-server-action="restart" data-id="${server.id}" class="secondary" ${busy()?'disabled':''}>Restart</button><button data-open-console="${server.id}" class="text-button">Console</button>` : `<button data-review="${server.id}" class="primary" ${busy()||!state.release?'disabled':''}>Set up ATM10</button>`}<button data-server-settings="${server.id}" class="text-button">Settings</button></div></article>`).join('') || '<div class="empty"><h3>No server selected.</h3><p>Search for a server or add one to get started.</p></div>';
+  const metrics = $('#metrics');
+  const selected = visibleServers.find(s => s.id === selectedServerId);
+  metrics.hidden = debugMode || !selected?.installed;
+  if (metrics.dataset.server !== selectedServerId || selected?.status !== 'active') renderMetrics();
+  metrics.dataset.server = selectedServerId;
+  updateMetrics();
+  $('#summary').innerHTML=`<div class="summary-item"><strong>${debugMode ? '—' : running}<span> / ${state.servers.length}</span></strong><span>servers running</span></div><div class="summary-item"><strong>${state.watches.length}</strong><span>processes watched</span></div><div class="summary-item"><strong>${state.backups.length}</strong><span>saved snapshots</span></div>`;
+  $('#server-cards').innerHTML=visibleServers.filter(server=>server.id===selectedServerId).map(server => `<article class="panel server-card"><div class="card-top"><span class="pack-label">${escapeHTML(server.pack === 'atm10' ? 'MODDED · ATM10' : server.pack.toUpperCase() + ' · MINECRAFT')}</span>${statusTag(server.status)}</div><h3>${escapeHTML(server.name)}</h3><p class="description">${debugMode ? 'Managed by Aiden during debug mode.' : server.status==='install-missing' ? 'Reset setup to install a new copy of ATM10.' : server.installed ? 'Your world is ' + (server.status === 'active'?'online.':'waiting for you.') : 'A new world is waiting. Review the latest pack to get started.'}</p><div class="card-details"><span>VERSION<strong>${escapeHTML(server.version)}</strong></span><span>PORT<strong>${escapeHTML(server.port || 'From server settings')}</strong></span><span>BACKUPS<strong>${state.backups.filter(b=>b.server===server.id).length} saved</strong></span></div><div class="button-row">${server.status==='install-missing' ? `<button data-reset-install="${server.id}" class="primary" ${debugMode||busy()?'disabled':''}>Reset to install state</button>` : server.installed ? `<button data-server-action="start" data-id="${server.id}" class="primary" ${debugMode||busy()||server.status==='active'?'disabled':''}>Start</button><button data-server-action="stop" data-id="${server.id}" class="secondary" ${debugMode||busy()||server.status!=='active'?'disabled':''}>Stop</button><button data-server-action="restart" data-id="${server.id}" class="secondary" ${debugMode||busy()?'disabled':''}>Restart</button><button data-open-console="${server.id}" class="text-button" ${debugMode?'disabled':''}>Console</button>` : `<button data-review="${server.id}" class="primary" ${debugMode||busy()||!state.release?'disabled':''}>Set up ATM10</button>`}<button data-server-settings="${server.id}" class="text-button">Settings</button></div></article>`).join('') || '<div class="empty"><h3>No server selected.</h3><p>Search for a server or add one to get started.</p></div>';
   renderPreload(visibleServers.find(server => server.id === selectedServerId));
   $('#activity').innerHTML=state.events.length ? state.events.slice(0,12).map(event=>`<div class="activity-item"><span class="event-kind">${escapeHTML(event.kind)}</span><span>${escapeHTML(event.message)}</span><time>${date(event.at)}</time></div>`).join('') : '<div class="empty"><h3>A fresh start.</h3><p>Your server activity will appear here.</p></div>';
   const latestJob=state.jobs.find(j=>j.status==='running') || state.jobs[0];
@@ -115,6 +175,14 @@ function render() {
   if(showJob) { $('#job-banner').className='notice'+(latestJob.status==='failed'?' error':''); $('#job-banner').innerHTML=`<strong class="${latestJob.status==='running'?'busy':''}">${escapeHTML(serverById(latestJob.server).name)} · ${escapeHTML(latestJob.action)} · ${escapeHTML(latestJob.stage)}</strong>${escapeHTML(latestJob.detail || (latestJob.status==='running'?'You can leave this page. The operation will continue on the server.':''))}`; }
   const options=state.servers.map(s=>`<option value="${s.id}">${escapeHTML(s.name)}</option>`).join('');
   if($('#console-server').innerHTML!==options) { const selected=$('#console-server').value; $('#console-server').innerHTML=options; if(state.servers.some(s=>s.id===selected)) $('#console-server').value=selected; }
+  $('#new-backup').disabled = debugMode;
+  $('#debug-notice-banner').hidden = !debugMode;
+  $('#console-refresh').disabled = debugMode;
+  $('#command').disabled = debugMode;
+  $('#command-form button').disabled = debugMode;
+  $('#console-help').hidden = debugMode;
+  $('#console-debug-help').hidden = !debugMode;
+  if (debugMode) $('#console-output').textContent = '';
   renderRelease(); renderBackups(); renderWatches();
   if(!settingsLoaded) { $('#ntfy-url').value=state.notifications.ntfy_url; settingsLoaded=true; }
   $('#ntfy-topic').value=state.notifications.ntfy_url ? new URL(state.notifications.ntfy_url).pathname.slice(1) : '';
@@ -129,23 +197,45 @@ function renderRelease() {
   $('#update-badge').hidden=!available; $('#update-badge').textContent=available?'1':'';
   let content=check.error?`<div class="notice error">${escapeHTML(check.error)} The last successfully checked release is shown below when available.</div>`:'';
   if(!release) { $('#release-content').innerHTML=content+'<div class="empty"><h3>Let’s find your next adventure.</h3><p>Check for a stable ATM10 release to see its notes and server files.</p></div>'; return; }
-  content+=`<article class="panel padded"><div class="release-hero"><div><p class="eyebrow">ALL THE MODS 10</p><div class="release-version">${escapeHTML(release.version)}</div><p class="release-meta">Stable server release · ${bytes(release.size)}<br>Published ${escapeHTML(new Date(release.published).toLocaleDateString())}</p></div><div>${servers.map(s=>`<p class="muted">${escapeHTML(s.name)}: ${escapeHTML(s.version)}</p><button data-review="${s.id}" class="primary" ${busy()||s.status==='install-missing'||s.file_id===release.file_id?'disabled':''}>${s.file_id===release.file_id?'Up to date':s.installed?'Review update':'Review installation'}</button>`).join('')}</div></div><h3>Release notes</h3><pre class="notes">${escapeHTML(release.notes||'No release notes were provided.')}</pre><p class="fine"><a href="${escapeHTML(release.url)}" target="_blank" rel="noopener noreferrer">View official release on CurseForge</a> · Last checked ${date(check.at)}</p><div class="step-list"><span>Previous version backed up</span><span>World copied separately</span><span>Startup checked</span></div></article>`;
+  content+=`<article class="panel padded"><div class="release-hero"><div><p class="eyebrow">ALL THE MODS 10</p><div class="release-version">${escapeHTML(release.version)}</div><p class="release-meta">Stable server release · ${bytes(release.size)}<br>Published ${escapeHTML(new Date(release.published).toLocaleDateString())}</p></div><div>${servers.map(s=>`<p class="muted">${escapeHTML(s.name)}: ${escapeHTML(s.version)}</p><button data-review="${s.id}" class="primary" ${debugMode||busy()||s.status==='install-missing'||s.file_id===release.file_id?'disabled':''}>${s.file_id===release.file_id?'Up to date':s.installed?'Review update':'Review installation'}</button>`).join('')}</div></div><h3>Release notes</h3><pre class="notes">${escapeHTML(release.notes||'No release notes were provided.')}</pre><p class="fine"><a href="${escapeHTML(release.url)}" target="_blank" rel="noopener noreferrer">View official release on CurseForge</a> · Last checked ${date(check.at)}</p><div class="step-list"><span>Previous version backed up</span><span>World copied separately</span><span>Startup checked</span></div></article>`;
   $('#release-content').innerHTML=content;
 }
 function renderBackups() {
-  $('#backup-list').innerHTML=state.backups.length?`<div class="panel table-wrap"><table class="table"><thead><tr><th>World / version</th><th>Created</th><th>Size</th><th></th></tr></thead><tbody>${state.backups.map(b=>`<tr><td>${escapeHTML(serverById(b.server).name)}<span class="subtext">${escapeHTML(b.version)} · ${escapeHTML(b.reason)}</span></td><td>${date(b.created)}</td><td>${bytes(b.size)}</td><td><button class="secondary" data-restore="${escapeHTML(b.id)}" data-id="${b.server}" ${busy()?'disabled':''}>Restore</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><h3>Your safety net starts here.</h3><p>Create a snapshot, or let the first pack update make one for you.</p></div>';
-  $('#bundled-backups').innerHTML=state.servers.filter(s=>s.backup_mod.installed.length||s.backup_mod.archives.length).map(s=>`<div class="section-heading"><h2>${escapeHTML(s.name)} · Backup mod</h2>${s.backup_mod.simplebackups?`<button data-server-action="mod-backup" data-id="${s.id}" class="secondary" ${busy()||s.status!=='active'?'disabled':''}>Ask SimpleBackups to save</button>`:''}</div><article class="panel padded"><p class="muted">${escapeHTML(s.backup_mod.installed.join(', ')||'Existing backup archives')} · Mod archives preserve world data; full snapshots above also preserve the server installation.</p>${s.backup_mod.archives.map(b=>`<p class="fine">${escapeHTML(b.path)} · ${bytes(b.size)} · ${date(b.created)}</p>`).join('')||'<p class="fine">No ZIP archives found yet.</p>'}</article>`).join('');
+  $('#backup-list').innerHTML=state.backups.length?`<div class="panel table-wrap"><table class="table"><thead><tr><th>World / version</th><th>Created</th><th>Size</th><th></th></tr></thead><tbody>${state.backups.map(b=>`<tr><td>${escapeHTML(serverById(b.server).name)}<span class="subtext">${escapeHTML(b.version)} · ${escapeHTML(b.reason)}</span></td><td>${date(b.created)}</td><td>${bytes(b.size)}</td><td><button class="secondary" data-restore="${escapeHTML(b.id)}" data-id="${b.server}" ${debugMode||busy()?'disabled':''}>Restore</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><h3>Your safety net starts here.</h3><p>Create a snapshot, or let the first pack update make one for you.</p></div>';
+  $('#bundled-backups').innerHTML=state.servers.filter(s=>s.backup_mod.installed.length||s.backup_mod.archives.length).map(s=>`<div class="section-heading"><h2>${escapeHTML(s.name)} · Backup mod</h2>${s.backup_mod.simplebackups?`<button data-server-action="mod-backup" data-id="${s.id}" class="secondary" ${debugMode||busy()||s.status!=='active'?'disabled':''}>Ask SimpleBackups to save</button>`:''}</div><article class="panel padded"><p class="muted">${escapeHTML(s.backup_mod.installed.join(', ')||'Existing backup archives')} · Mod archives preserve world data; full snapshots above also preserve the server installation.</p>${s.backup_mod.archives.map(b=>`<p class="fine">${escapeHTML(b.path)} · ${bytes(b.size)} · ${date(b.created)}</p>`).join('')||'<p class="fine">No ZIP archives found yet.</p>'}</article>`).join('');
 }
 function renderWatches() {
-  $('#watch-list').innerHTML=state.watches.length?`<div class="panel">${state.watches.map(w=>`<div class="watch-row"><div class="watch-name"><strong>${escapeHTML(w.name)}</strong><small>${escapeHTML(w.kind==='service'?w.scope+' service':w.kind)} · ${escapeHTML(w.value)}</small></div>${statusTag(w.status)}<div class="button-row"><button data-watch-op="${w.muted_until>Date.now()/1000?'unmute':'mute'}" data-id="${w.id}" class="secondary">${w.muted_until>Date.now()/1000?'Unmute':'Mute 1h'}</button><button data-watch-op="remove" data-id="${w.id}" class="text-button">Remove</button></div></div>`).join('')}</div>`:'<div class="empty"><h3>Choose your watch list.</h3><p>Add any systemd service or a process command fragment to get started.</p></div>';
+  $('#watch-list').innerHTML = state.watches.length ? `<div class="panel">${state.watches.map(w => `
+    <div class="watch-row">
+      <div class="watch-name">
+        <strong>${escapeHTML(w.name)}</strong>
+        <small>${escapeHTML(w.kind === 'service' ? w.scope + ' service' : w.kind)} · ${escapeHTML(w.value)}</small>
+        ${w.note ? `<p class="watch-note">${escapeHTML(w.note)}</p>` : ''}
+      </div>
+      ${statusTag(w.status)}
+      <div class="button-row">
+        <button data-watch-note="${w.id}" class="secondary">${w.note ? 'Edit note' : 'Add note'}</button>
+        <button data-watch-op="${w.muted_until > Date.now() / 1000 ? 'unmute' : 'mute'}" data-id="${w.id}" class="secondary">${w.muted_until > Date.now() / 1000 ? 'Unmute' : 'Mute 1h'}</button>
+        <button data-watch-op="remove" data-id="${w.id}" class="text-button">Remove</button>
+      </div>
+    </div>`).join('')}</div>` : '<div class="empty"><h3>Choose your watch list.</h3><p>Add any systemd service or a process command fragment to get started.</p></div>';
+}
+function editWatchNote(id) {
+  const watch = state.watches.find(w => w.id === id);
+  if (!watch) throw new Error('This process watch is no longer available.');
+  modal('Note for ' + watch.name, `<label>Process note<textarea name="note" rows="4" maxlength="1000" placeholder="Add a status update or maintenance note">${escapeHTML(watch.note || '')}</textarea></label><p class="fine">Clear the text to remove the note.</p>`, 'Save note', async data => {
+    await api('/watches', {operation: 'note', id, note: data.get('note')});
+    toast('Process note saved.');
+  });
 }
 async function refresh() {
   if(!csrf||polling) return; polling=true;
-  try { state=await api('/state'); render(); $('#connection-error').hidden=true; $('#connection-label').textContent='Server connected'; $('#last-sync').textContent='Updated '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}); if(view==='console') await loadConsole(); if(!subscriptionSynced) syncSubscription(); }
-  catch(error) { $('#connection-error').textContent=error.message; $('#connection-error').hidden=false; $('#connection-label').textContent='Connection lost'; }
+  try { state=await api('/state'); debugMode=!!state.debug_mode; render(); $('#connection-error').hidden=true; $('#connection-label').textContent='Server connected'; $('#last-sync').textContent='Updated '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}); if(view==='console') await loadConsole(); if(!subscriptionSynced) syncSubscription(); }
+  catch(error) { ++metricsRequest; renderMetrics(); $('#connection-error').textContent=error.message; $('#connection-error').hidden=false; $('#connection-label').textContent='Connection lost'; }
   finally { polling=false; }
 }
 async function loadConsole() {
+  if(debugMode) { $('#console-output').textContent = ''; return; }
   if(!state) return; const id=$('#console-server').value; if(!id) return;
   const response=await api('/servers/'+id+'/logs'); const output=$('#console-output'); const bottom=output.scrollHeight-output.scrollTop-output.clientHeight<80;
   output.textContent=response.output||'No recent output.'; if(bottom) output.scrollTop=output.scrollHeight;
@@ -172,7 +262,7 @@ function serverSettings(id) {
 }
 async function addWatch() {
   const {services}=await api('/discover');
-  modal('Add a process watch',`<label>Choose a running or known service<select name="service"><option value="">Choose a service, or use a process fragment below</option>${services.sort((a,b)=>(a.status==='active'?-1:1)-(b.status==='active'?-1:1)||a.name.localeCompare(b.name)).map(s=>`<option value="${escapeHTML(s.scope+'|'+s.name)}">${escapeHTML(s.name)} · ${s.scope} · ${escapeHTML(s.status)}</option>`).join('')}</select></label><label>Or match a process command<input name="fragment" placeholder="/path/to/program.py"></label><label>Display name (optional)<input name="name" placeholder="My service"></label><p class="fine">A process fragment should uniquely identify your program and still match after it restarts. Only processes owned by this server account are searched.</p>`,'Add watch',async data=>{let body={name:data.get('name')};if(data.get('fragment').trim()){Object.assign(body,{kind:'process',scope:'user',value:data.get('fragment')});}else{const [scope,value]=data.get('service').split('|');if(!value)throw new Error('Choose a service or enter a process fragment.');Object.assign(body,{kind:'service',scope,value});}await api('/watches',body);toast('Watch added.');});
+  modal('Add a process watch',`<label>Choose a running or known service<select name="service"><option value="">Choose a service, or use a process fragment below</option>${services.sort((a,b)=>(a.status==='active'?-1:1)-(b.status==='active'?-1:1)||a.name.localeCompare(b.name)).map(s=>`<option value="${escapeHTML(s.scope+'|'+s.name)}">${escapeHTML(s.name)} · ${s.scope} · ${escapeHTML(s.status)}</option>`).join('')}</select></label><label>Or match a process command<input name="fragment" placeholder="/path/to/program.py"></label><label>Display name (optional)<input name="name" placeholder="My service"></label><label>Process note (optional)<textarea name="note" rows="3" maxlength="1000"></textarea></label><p class="fine">A process fragment should uniquely identify your program and still match after it restarts. Only processes owned by this server account are searched.</p>`,'Add watch',async data=>{let body={name:data.get('name'),note:data.get('note')};if(data.get('fragment').trim()){Object.assign(body,{kind:'process',scope:'user',value:data.get('fragment')});}else{const [scope,value]=data.get('service').split('|');if(!value)throw new Error('Choose a service or enter a process fragment.');Object.assign(body,{kind:'service',scope,value});}await api('/watches',body);toast('Watch added.');});
 }
 function registerServer() {
   modal('Add an existing Minecraft server',`<p>Connect a Minecraft server already managed by systemd. Its service must have a graceful stop command for backups and restarts.</p><label>Display name<input name="name" required></label><label>Service name<input name="unit" placeholder="my-minecraft.service" required></label><label>Service scope<select name="scope"><option value="user">User service</option><option value="system">System service (requires OS permission)</option></select></label><label>Server directory<input name="directory" placeholder="/home/aidensmith/my-server" required></label><label>Version label<input name="version" placeholder="Minecraft 1.21.1" required></label><label>tmux socket name (optional console access)<input name="tmux_socket" placeholder="minecraft-home"></label><label>tmux target (optional console access)<input name="tmux_target" placeholder="server"></label>`,'Add server',async data=>{await api('/servers/register',Object.fromEntries(data));toast('Server added.');});
@@ -218,12 +308,13 @@ document.addEventListener('click',async event=>{
     }
     if(button.dataset.serverSettings) serverSettings(button.dataset.serverSettings);
     if(button.dataset.openConsole){$('#console-server').value=button.dataset.openConsole;switchView('console');}
+    if(button.dataset.watchNote) editWatchNote(button.dataset.watchNote);
     if(button.dataset.watchOp){await api('/watches',{operation:button.dataset.watchOp,id:button.dataset.id});await refresh();}
     if(button.dataset.restore){const backup=state.backups.find(b=>b.id===button.dataset.restore&&b.server===button.dataset.id);modal('Restore this snapshot?',`<p>Restore <strong>${escapeHTML(serverById(backup.server).name)}</strong> to ${escapeHTML(backup.version)}, saved ${date(backup.created)}?</p><p>The current server will be stopped and backed up first. The selected snapshot stays intact while a separate copy becomes the live server.</p>`,'Back up current state and restore',async()=>{await api('/servers/'+backup.server+'/action',{action:'restore',backup_id:backup.id,confirm:true});toast('Restore started.');});}
   }catch(error){toast(error.message);}
 });
 $('#server-search').addEventListener('input',()=>{if(state) render();});
-$('#login-form').onsubmit=async event=>{event.preventDefault();const button=event.currentTarget.querySelector('button');button.disabled=true;try{const result=await api('/login',{password:$('#password').value});csrf=result.csrf;$('#password').value='';$('#login-error').textContent='';showShell();await refresh();}catch(error){$('#login-error').textContent=error.message;}finally{button.disabled=false;}};
+$('#login-form').onsubmit=async event=>{event.preventDefault();const button=event.currentTarget.querySelector('button');button.disabled=true;try{const result=await api('/login',{password:$('#password').value});csrf=result.csrf;debugMode=!!result.debug_mode;$('#password').value='';$('#login-error').textContent='';showShell();await refresh();}catch(error){$('#login-error').textContent=error.message;}finally{button.disabled=false;}};
 $('#logout').onclick=async()=>{await api('/logout',{});showLogin();};
 $('#logout-settings').onclick=$('#logout').onclick;
 $('#refresh').onclick=refresh;
@@ -243,5 +334,5 @@ $('#ntfy-form').onsubmit=async event=>{event.preventDefault();try{await api('/se
 $('#cf-form').onsubmit=async event=>{event.preventDefault();try{await api('/settings',{curseforge_key:$('#cf-key').value});$('#cf-key').value='';toast('Release settings saved.');await refresh();}catch(error){toast(error.message);}};
 $('#password-form').onsubmit=async event=>{event.preventDefault();try{await api('/settings',{current_password:$('#old-password').value,new_password:$('#new-password').value});event.target.reset();showLogin();toast('Password changed. Sign in again.');}catch(error){toast(error.message);}};
 window.addEventListener('hashchange',()=>switchView(location.hash.slice(1)));
-async function boot(){if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{});}switchView(location.hash.slice(1)||'servers');try{const result=await api('/session');if(result.authenticated){csrf=result.csrf;showShell();await refresh();}else showLogin();}catch(error){showLogin();$('#login-error').textContent=error.message;}setInterval(()=>{if(!document.hidden)refresh();},5000);}
+async function boot(){if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{});}switchView(location.hash.slice(1)||'servers');try{const result=await api('/session');if(result.authenticated){csrf=result.csrf;debugMode=!!result.debug_mode;showShell();await refresh();}else showLogin();}catch(error){showLogin();$('#login-error').textContent=error.message;}setInterval(()=>{if(!document.hidden)refresh();},5000);}
 boot();

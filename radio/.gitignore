@@ -1,5 +1,5 @@
-music/
-announcements/
+music
+announcements
 apple-matches.json
 spotify-matches.json
 spotify-import-status.json

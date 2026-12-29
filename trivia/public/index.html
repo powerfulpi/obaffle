@@ -3,18 +3,172 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#17142d">
-  <title>Gather Round Trivia</title>
+  <meta name="theme-color" content="#080706">
+  <title>TRIVIA · by shantry</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;800&amp;family=DM+Sans:wght@400;600;700&amp;display=swap">
+  <link rel="stylesheet" href="https://drop.shantry.com/static/shantry-transition/linkTransition.css?v=2">
+  <script src="https://drop.shantry.com/static/shantry-transition/linkArrival.js?v=1"></script>
   <meta name="description" content="Host a live trivia game with friends on their own devices.">
-  <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/mobile.css?v=20261122-confetti-settings">
+  <link rel="stylesheet" href="/style.css?v=playhouse1">
+  <link rel="stylesheet" href="/mobile.css?v=playhouse1">
 </head>
 <body>
-  <div class="shell">
-    <header class="topbar"><a href="/" class="brand"><span class="brand-mark">✦</span> Gather Round <span class="brand-small">TRIVIA</span></a><span class="topbar-tag">A game for the whole room</span></header>
-    <main id="app" aria-live="polite"></main>
-    <footer>Made for good questions and even better company.</footer>
+  <template id="christmas-tree">
+    <svg class="christmas-tree" viewBox="0 0 360 360" aria-hidden="true" focusable="false">
+      <defs>
+        <radialGradient id="glow"><stop stop-color="#ffd874" stop-opacity=".55"/><stop offset="1" stop-color="#ffdb74" stop-opacity="0"/></radialGradient>
+        <linearGradient id="pine" x2=".35" y2="1"><stop stop-color="#68d3a0"/><stop offset=".65" stop-color="#219470"/><stop offset="1" stop-color="#0b664f"/></linearGradient>
+        <linearGradient id="ribbon" x2="1" y2=".6"><stop stop-color="#fff4bf"/><stop offset=".5" stop-color="#ffc553"/><stop offset="1" stop-color="#ec8e36"/></linearGradient>
+        <g id="bough">
+          <path fill="url(#pine)" d="M0 -122Q-34 -48 -98 -8Q-90 0 -64 -3L-75 7Q-54 12 -28 5L-34 14Q-13 16 0 10Q13 16 34 14L28 5Q54 12 75 7L64 -3Q90 0 98 -8Q34 -48 0 -122"/>
+          <path fill="#d7fff0" d="M-98 -8L-72 -27Q-81 -13 -64 -13Q-88 -2 -98 -8M98 -8L72 -27Q81 -13 64 -13Q88 -2 98 -8M-34 14Q-12 10 0 3Q15 11 34 14Q13 16 0 10Q-13 16 -34 14"/>
+        </g>
+        <g id="bauble"><circle r="10" fill="#062d32" opacity=".4" cy="3"/><circle r="10" fill="currentColor"/><circle r="3" cx="-3" cy="-4" fill="#fff" opacity=".8"/></g>
+        <g id="spark"><path fill="#ffefab" d="M0 -12Q1 -1 9 0Q1 1 0 12Q-1 1 -9 0Q-1 -1 0 -12"/></g>
+        <g id="gift">
+          <path d="M0 0Q-24 -24 -25 -11Q-26 -3 0 0Q24 -24 25 -11Q26 -3 0 0" fill="none" stroke="#ffcf69" stroke-width="5"/>
+          <rect x="-34" width="68" height="52" rx="4" fill="currentColor"/>
+          <path d="M-34 10H34V17H-34Z" fill="#350522" opacity=".24"/>
+          <rect x="-38" width="76" height="12" rx="3" fill="currentColor"/>
+          <path d="M-6 0H6V52H-6Z" fill="url(#ribbon)"/>
+        </g>
+      </defs>
+      <ellipse cx="180" cy="324" rx="153" ry="17" fill="#042523" opacity=".55"/>
+      <circle cx="180" cy="42" r="42" fill="url(#glow)"/>
+      <use href="#spark" x="74" y="108"/><use href="#spark" x="286" y="72"/><use href="#spark" x="316" y="199"/>
+      <use href="#spark" x="42" y="229"/><use href="#spark" x="100" y="45"/>
+      <path stroke="#995334" stroke-width="29" d="M180 231V321"/>
+      <use href="#bough" transform="translate(180 273) scale(1.32)"/>
+      <use href="#bough" transform="translate(180 214) scale(1.04)"/>
+      <use href="#bough" transform="translate(180 157) scale(.78)"/>
+      <use href="#bough" transform="translate(180 108) scale(.54)"/>
+      <path fill="none" stroke="url(#ribbon)" stroke-width="4" d="M149 93Q173 112 220 100M129 141Q201 143 222 123M110 190Q143 213 256 195M93 231Q176 277 271 229"/>
+      <g color="#ff4556">
+        <use href="#bauble" x="186" y="115"/><use href="#bauble" x="148" y="180"/><use href="#bauble" x="228" y="171"/>
+        <use href="#bauble" x="204" y="229"/><use href="#bauble" x="110" y="260"/><use href="#bauble" x="264" y="254"/>
+      </g>
+      <g color="#ffd464">
+        <use href="#bauble" x="201" y="151"/><use href="#bauble" x="161" y="222"/><use href="#bauble" x="246" y="214"/>
+      </g>
+      <use href="#spark" x="166" y="81"/><use href="#spark" x="155" y="132"/><use href="#spark" x="185" y="178"/><use href="#spark" x="122" y="215"/><use href="#spark" x="209" y="268"/>
+      <path fill="url(#ribbon)" stroke="#ffe79d" stroke-width="2" d="M180 12L189 32 211 35 195 50 199 72 180 61 161 72 165 50 149 35 171 32Z"/>
+      <use href="#gift" transform="translate(111 277) rotate(-6)" color="#d02e45"/>
+      <use href="#gift" transform="translate(248 272) rotate(5)" color="#fff0cc"/>
+      <use href="#gift" transform="translate(203 303) scale(.7)" color="#ed4354"/>
+      <use href="#gift" transform="translate(64 302) scale(.64)" color="#62cbbb"/>
+    </svg>
+  </template>
+  <template id="flourish"><svg class="scroll" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 48" fill="none">
+  <defs>
+    <g id="scroll" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M151 28C133 28 123 10 104 10C85 10 83 32 99 32C111 32 111 18 101 19C96 19 94 24 98 26" stroke-width="1.8"/>
+      <path d="M145 32C122 41 105 38 88 23C67 4 47 13 48 24C49 33 64 34 66 24C67 17 57 16 55 22" stroke-width="1.5"/>
+      <path d="M88 23C63 40 33 36 7 27M83 17C70 8 56 6 44 12M44 33C29 30 22 22 10 22" stroke-width="1.1"/>
+      <path d="M123 34Q112 44 98 42Q109 35 123 34M80 10Q69 1 58 5Q68 11 80 10M37 31Q24 40 15 36Q25 33 37 31" fill="currentColor" stroke="none"/>
+    </g>
+  </defs>
+  <use href="#scroll"/>
+  <use href="#scroll" transform="translate(320 0) scale(-1 1)"/>
+  <path d="M160 5Q150 15 160 23Q170 15 160 5ZM160 23Q143 15 145 28Q154 34 160 23ZM160 23Q177 15 175 28Q166 34 160 23ZM160 26L165 35L160 44L155 35Z" fill="currentColor"/>
+</svg>
+</template>
+  <svg aria-hidden="true" class="definitions" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="velvet">
+        <stop stop-color="#100204"/><stop offset=".24" stop-color="#390609"/>
+        <stop offset=".53" stop-color="#790f17"/><stop offset=".68" stop-color="#961c23"/>
+        <stop offset=".85" stop-color="#4a070c"/><stop offset="1" stop-color="#100104"/>
+      </linearGradient>
+      <linearGradient id="shade" x2="0" y2="1">
+        <stop stop-opacity=".58"/><stop offset=".29" stop-opacity=".06"/>
+        <stop offset=".56" stop-opacity=".55"/><stop offset=".7" stop-opacity=".28"/><stop offset="1" stop-opacity=".94"/>
+      </linearGradient>
+      <linearGradient id="cord">
+        <stop stop-color="#66330f"/><stop offset=".4" stop-color="#ffdb86"/>
+        <stop offset=".65" stop-color="#c59145"/><stop offset="1" stop-color="#512807"/>
+      </linearGradient>
+      <g id="drape">
+        <path fill="#190204" d="M0 0H320Q263 387 79 552Q114 723 173 1000H0Z"/>
+        <!-- Folds gather at the tie and flare again below. -->
+        <g fill="url(#velvet)">
+          <path d="M-23 0h76Q40 305 18 552L-2 552Q-7 310 -23 0"/>
+          <path d="M-1 550H18L49 1000H1Z"/>
+          <path d="M45 0h54Q90 319 34 552L14 552Q61 310 45 0"/>
+          <path d="M15 550H34L81 1000H33Z"/>
+          <path d="M92 0h73Q153 333 48 552L28 552Q108 310 92 0"/>
+          <path d="M29 550H48L109 1000H61Z"/>
+          <path d="M150 0h46Q188 347 57 552L37 552Q166 310 150 0"/>
+          <path d="M38 550H57L127 1000H79Z"/>
+          <path d="M184 0h66Q239 361 69 552L49 552Q200 310 184 0"/>
+          <path d="M50 550H69L151 1000H103Z"/>
+          <path d="M239 0h81Q306 375 80 552L60 552Q255 310 239 0"/>
+          <path d="M61 550H80L173 1000H125Z"/>
+        </g>
+        <path fill="url(#shade)" d="M0 0H320Q306 375 80 552L173 1000H0Z"/>
+        <path d="M320 0Q306 375 80 552L173 1000" fill="none" stroke="#c38a48" stroke-width="2"/>
+        <g stroke="url(#cord)" fill="none">
+          <path d="M-5 576Q57 583 85 541M-5 567Q55 574 84 533" stroke-width="8"/>
+          <path d="M78 544Q107 537 126 651M78 544Q113 578 125 644" stroke-width="4"/>
+        </g>
+        <g fill="url(#cord)">
+          <circle cx="126" cy="652" r="10"/><path d="M120 662H132L145 726Q126 732 107 726Z"/>
+          <rect x="115" y="668" width="22" height="6"/>
+        </g>
+      </g>
+      <symbol id="oracle" viewBox="-100 -85 200 153">
+        <g fill="currentColor">
+          <path transform="rotate(-75)" d="M-1 -56L0 -82L1 -56Z"/>
+          <path transform="rotate(-70)" d="M-1 -54L0 -94L1 -54Z"/>
+          <path transform="rotate(-65)" d="M-1 -53L0 -80L1 -53Z"/>
+          <path transform="rotate(-60)" d="M-1 -52L0 -92L1 -52Z"/>
+          <path transform="rotate(-55)" d="M-1 -51L0 -78L1 -51Z"/>
+          <path transform="rotate(-50)" d="M-1 -49L0 -90L1 -49Z"/>
+          <path transform="rotate(-45)" d="M-1 -48L0 -77L1 -48Z"/>
+          <path transform="rotate(-40)" d="M-1 -47L0 -89L1 -47Z"/>
+          <path transform="rotate(-35)" d="M-1 -45L0 -75L1 -45Z"/>
+          <path transform="rotate(-30)" d="M-1 -44L0 -87L1 -44Z"/>
+          <path transform="rotate(-25)" d="M-1 -43L0 -73L1 -43Z"/>
+          <path transform="rotate(-20)" d="M-1 -41L0 -85L1 -41Z"/>
+          <path transform="rotate(-15)" d="M-1 -40L0 -72L1 -40Z"/>
+          <path transform="rotate(-10)" d="M-1 -39L0 -84L1 -39Z"/>
+          <path transform="rotate(-5)" d="M-1 -37L0 -70L1 -37Z"/>
+          <path transform="rotate(0)" d="M-1 -36L0 -82L1 -36Z"/>
+          <path transform="rotate(5)" d="M-1 -37L0 -70L1 -37Z"/>
+          <path transform="rotate(10)" d="M-1 -39L0 -84L1 -39Z"/>
+          <path transform="rotate(15)" d="M-1 -40L0 -72L1 -40Z"/>
+          <path transform="rotate(20)" d="M-1 -41L0 -85L1 -41Z"/>
+          <path transform="rotate(25)" d="M-1 -43L0 -73L1 -43Z"/>
+          <path transform="rotate(30)" d="M-1 -44L0 -87L1 -44Z"/>
+          <path transform="rotate(35)" d="M-1 -45L0 -75L1 -45Z"/>
+          <path transform="rotate(40)" d="M-1 -47L0 -89L1 -47Z"/>
+          <path transform="rotate(45)" d="M-1 -48L0 -77L1 -48Z"/>
+          <path transform="rotate(50)" d="M-1 -49L0 -90L1 -49Z"/>
+          <path transform="rotate(55)" d="M-1 -51L0 -78L1 -51Z"/>
+          <path transform="rotate(60)" d="M-1 -52L0 -92L1 -52Z"/>
+          <path transform="rotate(65)" d="M-1 -53L0 -80L1 -53Z"/>
+          <path transform="rotate(70)" d="M-1 -54L0 -94L1 -54Z"/>
+          <path transform="rotate(75)" d="M-1 -56L0 -82L1 -56Z"/>
+        </g>
+        <g fill="none" stroke="currentColor">
+          <path stroke-width="3" d="M-70 0Q0 -55 70 0Q0 55 -70 0Z"/>
+          <path d="M-62 -12Q0 -54 62 -12M-62 12Q0 54 62 12"/>
+          <circle r="25"/><circle r="21" stroke-width="2"/>
+          <path d="M-8 -7C-8 -17 10 -18 8 -7C7 -2 0 -3 0 5" stroke-width="4" stroke-linecap="round"/>
+          <path d="M-34 32L-41 43M-23 35L-29 49M-12 37L-16 55M34 32L41 43M23 35L29 49M12 37L16 55"/>
+        </g>
+        <g fill="currentColor"><circle cy="12" r="2.7"/><path d="M0 37L4 51L0 65L-4 51Z"/><circle cx="-80" r="2"/><circle cx="80" r="2"/></g>
+      </symbol>
+    </defs>
+  </svg>
+  <div class="wings" aria-hidden="true">
+    <svg viewBox="0 0 320 1000" preserveAspectRatio="none"><use href="#drape"/></svg>
+    <svg viewBox="0 0 320 1000" preserveAspectRatio="none"><use href="#drape"/></svg>
   </div>
-  <script type="module" src="/app.js?v=20261122-confetti-settings"></script>
+  <div class="shell">
+    <header class="topbar"><a href="/" class="brand"><svg aria-hidden="true" viewBox="0 0 200 153"><use href="#oracle"/></svg> TRIVIA</a><a class="shantry-home" href="https://shantry.com/" aria-label="Home — shantry.com">← Shantry</a></header>
+    <main id="app" aria-live="polite"></main>
+    <footer class="muted"><a href="https://shantry.com/privacy/index.html#trivia" rel="noreferrer">Privacy</a> · <a href="https://shantry.com/terms/index.html#trivia" rel="noreferrer">Terms</a></footer>
+  </div>
+  <script type="module" src="/app.js?v=playhouse1"></script>
 </body>
 </html>

@@ -12,7 +12,7 @@ The component guides cover setup and commands in more detail. Install and start 
 4. [Waffle: the music bot](#waffle-the-music-bot)
 5. [The bot control center](#the-bot-control-center)
 6. [RadiObama: the web radio station](#radiobama-the-web-radio-station)
-7. [TubeDrop: the YouTube downloader](#tubedrop-the-youtube-downloader)
+7. [you: the YouTube downloader](#you-the-youtube-downloader)
 8. [Drop Zone: the file gallery](#drop-zone-the-file-gallery)
 9. [CD Wizard 69: the optical disc tool](#cd-wizard-69-the-optical-disc-tool)
 10. [Jellyfin disc library](#jellyfin-disc-library)
@@ -43,7 +43,7 @@ The component guides cover setup and commands in more detail. Install and start 
 | [`server-panel/`](server-panel/README.md) | Minecraft controls, ATM10 update review, full backups, process watches, and Web Push | `server-panel.service` | `https://panel.shantry.com` via loopback port 3010 |
 | [`status-page/`](status-page/app.py) | Shantry website and Minecraft availability | `python3 status-page/app.py` | `127.0.0.1:3011` |
 | [`minecraft-landing/`](minecraft-landing/dist/index.html) | Static Minecraft Java Edition landing page | `shantry-minecraft-landing.service` | `127.0.0.1:3012` |
-| [`home-launcher/`](home-launcher/dist/index.html) | Static launch page for home services | Serve `home-launcher/dist/` with a static web server | Home network |
+| [`home-launcher/`](home-launcher/dist/index.html) | Legacy static launch page for home services | Served by the personal-services Caddy proxy under `/legacy/` on port 8010 | Home network |
 | [`trivia/`](trivia/README.md) | Live host-and-phone trivia game with preset and Gemini questions | `trivia.service` or `npm start` from `trivia/` | `127.0.0.1:3006` by default |
 
 The top-level `radio-education-import.service` and `.timer` are systemd user units for the Education music pool. Other service units live beside the programs they launch. The top-level `gitignore` is a support file, not an executable.
@@ -56,12 +56,12 @@ The top-level `radio-education-import.service` and `.timer` are systemd user uni
 | Waffle | Python 3.11+, FFmpeg, yt-dlp, Deno 2.3+ or Node 22+ | Discord and YouTube access |
 | Control center | Obama's Node installation and Waffle's Python environment | The two configured Discord bots |
 | Radio | Python 3, FFmpeg/ffprobe; Node and built Obama output for AI host; yt-dlp for imports | AI and Cartesia for host segments; public playlist metadata for imports |
-| TubeDrop | Python 3.10+, yt-dlp, FFmpeg | YouTube access |
+| you | Python 3.10+, yt-dlp, FFmpeg | YouTube access |
 | Drop Zone | Python, Flask, Gunicorn; FFmpeg for large GIF previews | None for local use |
 | CD Wizard 69 | Python 3 and Linux optical drive access. Data discs use `xorriso`. Audio burning uses FFmpeg and `wodim`. Audio read-back uses FFmpeg with libcdio and FFprobe | None |
 | Jellyfin | Docker Compose. Disc import requires Python 3, optical drive access, and MakeMKV or FFmpeg depending on import mode | Jellyfin account created during local setup |
 | VPN installer | Ubuntu, root access, OpenVPN, OpenSSL, iptables/ip6tables | Router port forwarding for outside access |
-| Gather Round Trivia | Node.js 22+, no package dependencies | Optional Gemini API key for AI questions |
+| TRIVIA | Node.js 22+, no package dependencies | Optional Gemini API key for AI questions |
 | RSVP | Python 3, standard library only | Optional SMTP credentials for guest reminders |
 | Castle Chess | Node.js with `node:sqlite` and npm | Accounts created in the app |
 | Server panel | Python 3.11+, systemd, and packages in `server-panel/requirements.txt`. Minecraft adapters use Java 21 or tmux as described in the panel guide | HTTPS for Web Push; optional ntfy and CurseForge integrations |
@@ -100,7 +100,7 @@ flowchart LR
     Status --> Inventory[Server panel database]
 ```
 
-These arrows show actual code or file dependencies, not a unified installer. Waffle and TubeDrop both use yt-dlp, but neither hands its queue or downloads to the other. The radio importers maintain their own music library. The VPN server offers a way to reach the home network; the web apps do not depend on it. Public web access, where configured, comes through Cloudflare Tunnel routes to local services.
+These arrows show actual code or file dependencies, not a unified installer. Waffle and the **you** downloader both use yt-dlp, but neither hands its queue or downloads to the other. The radio importers maintain their own music library. The VPN server offers a way to reach the home network; the web apps do not depend on it. Public web access, where configured, comes through Cloudflare Tunnel routes to local services.
 
 ### Paths where components meet
 
@@ -109,6 +109,36 @@ These arrows show actual code or file dependencies, not a unified installer. Waf
 - `radio-import.service` and `radio-education-import.service` use `Waffle/.venv/bin/python` for the radio import scripts. They share a Python environment, not Waffle's Discord player or queue.
 - `disc-burner/disc_burner.py` offers a shortcut to `dropbox-site/data/library`. Drop Zone creates local paths there for uploaded originals. Moving or renaming a file can change that path, so select files after organizing them.
 - `scripts/status-report.py` reads the control center's `/api/state`, Obama's dashboard `/api/stats`, the radio's `/status`, systemd service state, and host metrics. Its login view also reads the server panel's Minecraft inventory in read-only mode.
+
+### Shared Shantry arrival animation
+
+The public Drop Zone, RadiObama, **you**, TRIVIA, and RSVP landing
+pages accept the `#__shantry_arrival=` fragment from the Shantry directory.
+The page displays its directory link title on black and then fades into the
+app. Direct links, guest invitation links, and admin navigation keep their
+normal page behavior.
+
+The canonical files are `assets/scripts/linkArrival.js` and
+`assets/css/linkTransition.css` in the Shantry website checkout. The Obaffle
+mirror in `dropbox-site/static/shantry-transition/` is served at
+`https://drop.shantry.com/static/shantry-transition/`. All five public entry
+points reference the same versioned files. To update the mirror on this host:
+
+```sh
+cd ~/obaffle
+install -m 644 ~/development/shantry/assets/scripts/linkArrival.js dropbox-site/static/shantry-transition/
+install -m 644 ~/development/shantry/assets/css/linkTransition.css dropbox-site/static/shantry-transition/
+```
+
+When changing either asset, update the `?v=` suffix in
+`dropbox-site/templates/index.html`, `radio/index.html`,
+`youtube-downloader/index.html`, `trivia/public/index.html`, and the RSVP home
+page template in `rsvp/app.py` to invalidate cached copies. Radio, **you** and
+Trivia read their HTML files per request, so the asset update requires no
+service restart. Reload Drop Zone's Gunicorn workers gracefully after a template
+change and restart RSVP if its Python template changes. The RSVP homepage's CSP
+allows the specific shared script and stylesheet directory and the Google font
+sources. Other RSVP pages retain their original policy.
 
 ## Obama: the conversation bot
 
@@ -125,6 +155,7 @@ These arrows show actual code or file dependencies, not a unified installer. Waf
 | `src/config.ts`, `src/doctor.ts` | Parse and validate environment settings; report configuration problems without printing secrets |
 | `src/commands.ts` | Parse text commands, shortcuts, bot mentions, wake phrases, and voice stop requests |
 | `src/bot.ts` | Discord events, command permissions and replies, provider calls and voice coordination |
+| `src/spelling.ts` | Local [typo detection](Obama/README.md#minor-spelling-mistake) for ordinary chat before the ambient conversation roll. The reply uses `assets/minor-spelling-mistake.jpg` even when conversation mode is off. |
 | `src/providers/` | OpenAI and Gemini chat and transcription adapters; provider selection |
 | `src/cartesia.ts`, `src/piper.ts`, `src/audio.ts`, `src/speech-options.ts` | Cloud and local speech synthesis, PCM/WAV conversion, speech model and emotion settings |
 | `src/voice-manager.ts`, `src/live-captions.ts` | Discord voice connections, utterance capture and playback, optional caption messages |
@@ -185,9 +216,9 @@ The control center retains recent log lines and Gemini API call metadata in memo
 
 ## RadiObama: the web radio station
 
-[`radio/README.md`](radio/README.md) has the full operator guide. `radio/server.py` is a Python `ThreadingHTTPServer` plus a station worker. It discovers local audio under `radio/music/`, creates one continuous 128 kb/s MP3 program, and broadcasts it to all listeners. A second FFmpeg worker converts that program to HLS segments for browsers. The public page and request list are shared: a request goes next when the current track ends, with a 20-request queue limit. The station chooses other songs from a recent-rotation-aware pool. It notices newly added files during operation.
+[`radio/README.md`](radio/README.md) has the full operator guide. `radio/server.py` is a Python `ThreadingHTTPServer` plus a station worker. It discovers local audio under `radio/music/`, creates one continuous 128 kb/s MP3 program, and broadcasts it to all listeners. A second FFmpeg worker converts that program to HLS segments for browsers. The public page and request list are shared: a request goes next when the current track ends, with a 20-request queue limit. The station shuffles each pool without repeats until every enabled track has been selected, using the operating system’s randomness source. Shuffle progress survives restarts. Listener requests prioritize songs still available in the current round. It notices newly added files during operation.
 
-`radio/schedule.json` selects `morning` (06:00–12:00), `daytime` (12:00–18:00), and `night` (18:00–06:00) folders in local time. If a scheduled folder has no tracks, the station falls back to the available pool. An `education` subfolder is a separate selectable pool; all other music folders belong to Main. Admin settings in `radio/settings.json` persist the active pool, disabled tracks, announcement switch, and selected voice. Files in `radio/announcements/` can play between songs about every 30 minutes.
+`radio/schedule.json` selects `morning` (06:00–12:00), `daytime` (12:00–18:00), and `night` (18:00–06:00) folders in local time. If a scheduled folder has no tracks, the station falls back to the available pool. An `education` subfolder is a separate selectable pool. The `music/soulsync` symlink connects the SoulSync Transfer library as a third selectable pool and is the active pool on this host. Other music folders belong to Main. Admin settings in `radio/settings.json` persist the active pool, disabled tracks, announcement switch, and selected voice. Files in `radio/announcements/` can play between songs about every 30 minutes.
 
 Before a song, `radio/server.py` can call `radio/host.mjs` with previous/next-song metadata. The Node script uses Obama's compiled provider and Cartesia adapters to write and synthesize an AI host segment. Styles include music, listener, clock, weather, and occasional artist history. It can get National Weather Service forecasts and a Wikipedia artist extract. The station overlaps the next song's beginning with the end of a host segment; failure to make a callout does not stop music. Host previews and live callouts consume provider credits.
 
@@ -202,19 +233,19 @@ The HTTP service includes `/` for the player, `/status` for station state, `/str
 
 Run `python3 radio/server.py` from the repository root for a local station. The included systemd user service keeps it running across logouts. See the [radio guide](radio/README.md) for the admin panel, public tunnel route, importer commands, and pool controls.
 
-## TubeDrop: the YouTube downloader
+## you: the YouTube downloader
 
 [`youtube-downloader/README.md`](youtube-downloader/README.md) explains setup and remote access. `app.py` is a loopback-only Python HTTP service on port 8765 by default. The browser submits a YouTube video or playlist URL, desired MP3 or MP4 format, and quality. The server validates the host and arguments, starts a yt-dlp/FFmpeg process for the job, and reports progress through `/api/jobs`. Jobs can be cancelled; finished files can be downloaded singly or as a ZIP. `/api/files` lists previously downloaded MP3/MP4 files.
 
-The default output is `~/Downloads/YouTube`, grouped by playlist title; `YTDL_OUTPUT` changes it. Existing files are not overwritten. Job state, logs, and sign-in sessions live in RAM, while downloaded files remain on disk. If `YTDL_PASSWORD` is set, the app requires a password and gives a seven-day session cookie. The supplied `tubedrop.service` reads private `service.env`. `tunnel.py` can launch the app with a temporary Cloudflare Tunnel; the stable deployment uses a published route to the same local port. This application does not feed Waffle's queue or the radio library automatically.
+The default output is `~/Downloads/YouTube`; on this host it links to `/srv2/MediaArchive/YouTube`. `YTDL_OUTPUT` changes it. The public downloader keeps independent temporary jobs for one hour after completion. The password-protected `/admin` area saves downloads in the `admin/` subfolder and uses a seven-day session cookie. Set `YTDL_ADMIN_PASSWORD` to configure access. The supplied `tubedrop.service` reads private `service.env`. `tunnel.py` can launch the app with a temporary Cloudflare Tunnel; the stable deployment uses a published route to the same local port. This application does not feed Waffle's queue or the radio library automatically.
 
 ## Drop Zone: the file gallery
 
-[`dropbox-site/README.md`](dropbox-site/README.md) is the user and deployment guide. The folder name is historical: this is a local Flask application, not an integration with the Dropbox service. It requires `DROP_PASSWORD` and `DROP_SECRET`, and Gunicorn normally serves it on `127.0.0.1:3005`. A login is required to upload, browse, organize, rename, move, or delete files. The UI uses 8 MiB upload chunks for files up to 2 GiB. The older form upload remains for smaller files.
+[`dropbox-site/README.md`](dropbox-site/README.md) is the user and deployment guide. The folder name is historical: this is a local Flask application, not an integration with the Dropbox service. It requires `DROP_SECRET`, and Gunicorn normally serves it on `127.0.0.1:3005`. An email/password account is required to upload, browse, organize, rename, move, or delete files. Each account has a 6 GiB quota. The UI uses 8 MiB upload chunks for files up to 2 GiB. The older form upload remains for smaller files.
 
-`app.py` stores metadata and folder structure in `data/files.sqlite3`, originals in `data/files/`, unfinished chunks in `data/parts/`, generated GIF previews in `data/previews/`, and local original-file paths in `data/library/`. Old incomplete uploads are cleaned on startup. A tokenized `/f/<token>` link downloads the original and survives a rename or folder move. Media and filename URLs can display images, audio, video, and PDFs directly; filename paths can change when the file or folder name changes. Anyone who has a working file URL can access it, so login protection applies to managing files rather than every shared link.
+`app.py` stores metadata and folder structure in `data/files.sqlite3`, originals in `data/accounts/<account-id>/files/`, unfinished chunks in each account’s `parts/`, and GIF previews in each account’s `previews/`. The legacy owner’s local library links remain in `data/library/`. Old incomplete uploads are cleaned on startup. A tokenized `/f/<token>` link downloads the original and survives a rename or folder move. Media URLs and legacy owner filename URLs can display images, audio, video, and PDFs directly; filename paths can change when the file or folder name changes. Anyone who has a working file URL can access it, so login protection applies to managing files rather than every shared link.
 
-The browser's **Copy internal file location** produces a server-local path under `data/library/`; this is the integration point for CD Wizard 69. Back up the entire `data/` directory to preserve both file bytes and link identity. The included `drop-zone.service` starts Gunicorn with the private `.env` file.
+The legacy owner’s server-local links under `data/library/` remain the integration point for CD Wizard 69. On this host, `dropbox-site/data` is a symlink to `/srv2/MediaArchive/DropZone` on the mounted 2 TB drive. Back up the entire target directory to preserve both file bytes and link identity. The included `drop-zone.service` starts Gunicorn with the private `.env` file.
 
 ## CD Wizard 69: the optical disc tool
 
@@ -236,14 +267,16 @@ The server routes IPv4 and IPv6 traffic through the home connection and pushes D
 
 ## Status displays and launch pages
 
-- **Terminal status.** Run `python3 scripts/status-report.py` for host metrics, bot and radio status, and local system services. Add `--login` for the compact login view with web service uptime and Minecraft servers registered in the panel. Add `--animate` after `--login` to animate its greeting.
+The public Shantry products and RSVP guest pages display “by shantry” with the service name and a separate Home link to https://shantry.com/.
+
+- **Terminal status.** Run `python3 scripts/status-report.py` for host metrics, bot and radio status, and local system services. Add `--login` for the compact login view with web service uptime and Minecraft servers registered in the panel. The installed `obaffle-status` command opens this view. Both views check WireGuard's system service and whether the `wg0` interface is up. The login view includes VPN service uptime and reports issues in its greeting. These checks establish local VPN availability. Add `--animate` after `--login` to animate its greeting.
 - **Shantry status page.** Run `python3 status-page/app.py` or install the [user service](status-page/shantry-status.service). The server listens on `127.0.0.1:3011`, checks the configured public websites over HTTPS and the local ATM10 TCP port about once a minute, and serves the latest snapshot at `/api/status`.
-- **Minecraft landing page.** The [user service](minecraft-landing/shantry-minecraft-landing.service) serves the static site from `minecraft-landing/dist/` on loopback port 3012.
-- **Home launcher.** Serve [`home-launcher/dist/`](home-launcher/dist/index.html) as static files. The page links to Home Assistant, Music Assistant, and the server panel, and shows the SSH forwarding command used for SoulSync. Update the LAN addresses and SSH destination for another host.
+- **Minecraft landing page.** The [user service](minecraft-landing/shantry-minecraft-landing.service) serves the static site from `minecraft-landing/dist/` on loopback port 3012. Minecraft Java clients use the `_minecraft._tcp.mc.shantry.com` SRV record pointing to `mc-game.shantry.com:25565` (DNS-only). The router forwards public TCP 25565 to `192.168.1.29:25565`. The current UPnP forwarding rule has a finite lease; check the router mapping and query the public Minecraft status when verifying changes.
+- **Home launcher.** Homarr is now the primary private dashboard, deployed from `~/homarr/compose.yaml` at `https://192.168.1.222:7575`. The personal-services Caddy proxy redirects the former LAN launcher address on port 8010 to Homarr and serves [`home-launcher/dist/`](home-launcher/dist/index.html) as a legacy fallback under `/legacy/`. The installed `home-launcher.service` is disabled. The page links to Home Assistant, Music Assistant, the server panel, Paperless-ngx, Mealie and Syncthing, and opens SoulSync through the LAN HTTPS proxy. The Media tile has direct links for Seerr, Jellyfin and the eight [media dashboards](jellyfin/automation/README.md#private-access), alongside the remote Seerr link through Cloudflare Access. The media HTTPS proxy also permits the existing Home WireGuard VPN subnet. Keep credentials out of the static launcher. Syncthing uses the private LAN HTTPS proxy; the launcher offers its public CA certificate for client trust. The three personal applications are deployed from the separate `~/personal-services/compose.yaml` project; consult its README for setup and storage. Update the LAN addresses and proxy configuration for another host.
 
 ## Games and invitations
 
-- **Gather Round Trivia** runs a live host screen and accepts answers from players' devices. The guide covers join links, host PIN and Gemini settings, and preset question sets. [Trivia guide](trivia/README.md)
+- **TRIVIA** runs a live host screen and accepts answers from players' devices. The guide covers join links, host PIN and Gemini settings, and preset question sets. [Trivia guide](trivia/README.md)
 - **Castle Chess** supports multiplayer pairing, legal moves, match history, and Elo ratings. To play locally, install dependencies with `npm ci` in `chess/`, run `node server.mjs`, and create two accounts in separate browsers. [Chess guide](chess/README.md)
 - **RSVP** creates shareable invitations with images and stores guest acceptances. Admins sign in at `/admin`. Dated events offer a calendar download and can send one opt-in reminder via SMTP when the reminder timer is configured. [RSVP guide](rsvp/README.md)
 
@@ -278,13 +311,13 @@ The standalone watcher checks selected targets every 15 seconds and sends an ntf
 | 3002 | Obama phone | loopback; host deployment uses 3003 | `phone.shantry.com` through Cloudflare Tunnel |
 | 3004 | RadiObama | loopback | `radio.shantry.com` through Cloudflare Tunnel |
 | 3005 | Drop Zone | loopback | `drop.shantry.com` through Cloudflare Tunnel |
-| 8765 | TubeDrop | loopback | `you.shantry.com` through Cloudflare Tunnel |
-| 3006 | Gather Round Trivia | loopback | `trivia.shantry.com` through Cloudflare Tunnel |
+| 8765 | you | loopback | `you.shantry.com` through Cloudflare Tunnel |
+| 3006 | TRIVIA | loopback | `trivia.shantry.com` through Cloudflare Tunnel |
 | 3007 | RSVP | loopback | `rsvp.shantry.com` through Cloudflare Tunnel |
 | 3008 | Castle Chess | loopback | `chess.shantry.com` through Cloudflare Tunnel |
 | 3010 | Obaffle server panel | loopback | `panel.shantry.com` through Cloudflare Tunnel |
-| 3011 | Shantry status page | loopback | Configure a tunnel or reverse proxy if needed |
-| 3012 | Minecraft landing page | loopback | Configure a tunnel or reverse proxy if needed |
+| 3011 | Shantry status page | loopback | `status.shantry.com` through Cloudflare Tunnel |
+| 3012 | Minecraft landing page | loopback | `mc.shantry.com` through Cloudflare Tunnel |
 | 8096 | Jellyfin | published by Docker on the host | LAN access by default. See the Jellyfin guide for remote access |
 | 443/TCP | OpenVPN | network listener after installation | Home router port forward, separate from Cloudflare Tunnel |
 
@@ -297,19 +330,19 @@ Port 3002 is the phone code's default; the documented host setup sets `PHONE_POR
 | Obama per-server settings | `Obama/data/guild-settings.json` | Disk; survives bot restart |
 | Obama phone settings | `Obama/data/phone-settings.json` | Disk; read for new calls |
 | Obama and Waffle conversation/playback queues | Process memory | Lost on restart or disconnect as described above |
-| Radio library and schedule | `radio/music/`, `radio/announcements/`, `radio/schedule.json` | Disk |
+| Radio library and schedule | `/srv2/MediaArchive/Radio/{Music,Announcements}` (via the existing radio paths), `radio/schedule.json` | Disk |
 | Radio controls, import reports, archives | `radio/settings.json`, `radio/*matches.json`, `radio/*status.json`, `radio/downloaded.txt` | Disk; some files are generated/ignored |
 | Radio HLS segments and host cache | `radio/hls/`, `radio/host-cache/` | Generated runtime data |
-| TubeDrop media | `YTDL_OUTPUT`, default `~/Downloads/YouTube` | Disk; outside this repository by default |
-| TubeDrop jobs and sessions | Process memory | Lost on restart |
-| Drop Zone originals, metadata, links | `dropbox-site/data/` | Disk; back up as one unit |
+| **you** media | `/srv2/MediaArchive/YouTube` (via `~/Downloads/YouTube` on this host) | Disk; override with `YTDL_OUTPUT` |
+| **you** jobs and sessions | Process memory | Lost on restart |
+| Drop Zone originals, metadata, links | `/srv2/MediaArchive/DropZone` (via `dropbox-site/data` symlink) | Disk; back up as one unit |
 | RSVP invitations, acceptances, and reminders | `rsvp/data/` | SQLite database, uploaded images, and private admin and mail settings |
 | Castle Chess accounts and games | `chess/data/` or `CHESS_DATA` | SQLite database and WAL files |
-| Jellyfin library and settings | `jellyfin/library/`, `jellyfin/config/` | Imported media and persistent server configuration |
-| Server panel and managed ATM10 | `~/.local/share/obaffle-panel/` or `PANEL_DATA` | Panel database, notification keys, managed installations, and snapshots |
+| Jellyfin library and settings | `/srv2/MediaArchive/Jellyfin` (via `jellyfin/library`), `jellyfin/config/` | Imported media and persistent server configuration |
+| Server panel and managed ATM10 | `~/.local/share/obaffle-panel/` or `PANEL_DATA`; snapshots link to `/srv/MediaArchive/MinecraftBackups` on this host | Panel database, notification keys, managed installations, and snapshots |
 | OpenVPN certificates and profile | `/etc/openvpn/home/`, `/home/aidensmith/Home-Internet-TCP.ovpn` | Host files outside Git |
 
-Private `.env`, `admin.env`, and `service.env` files are host configuration, not documentation. Keep them and generated data out of public commits. A complete backup needs more than the Git repository: preserve uploaded files and SQLite metadata together, radio music and settings, any desired bot settings, TubeDrop output, and VPN keys/profile according to your recovery needs. The existing `.gitignore` files differ by component; check `git status` before committing.
+Private `.env`, `admin.env`, and `service.env` files are host configuration, not documentation. Keep them and generated data out of public commits. A complete backup needs more than the Git repository: preserve uploaded files and SQLite metadata together, radio music and settings, any desired bot settings, downloader output, and VPN keys/profile according to your recovery needs. The existing `.gitignore` files differ by component; check `git status` before committing.
 
 ### Verification without starting paid or public services
 
@@ -323,3 +356,11 @@ python3 -m unittest discover -s scripts -p 'test_*.py'
 ```
 
 The other programs have no repo-wide test command. Their READMEs describe local smoke checks. API calls, live Discord voice, actual optical media, Twilio, public tunnels, and router connectivity require separate real-world tests. When behavior changes, update the component guide and this map together.
+
+## Public policies
+
+Public privacy and terms are maintained in the Shantry website repository at
+`https://shantry.com/privacy/` and `https://shantry.com/terms/`. Public app
+interfaces link to their own sections. Keep the Shantry notices current when
+account data, cookies, service providers, sharing, or retention changes. Publish
+the central policy pages before deploying app links to new section IDs.

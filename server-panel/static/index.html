@@ -29,12 +29,13 @@
     <div class="sidebar-bottom"><span class="connection-dot"></span><span id="connection-label">Connecting</span><button id="logout" class="text-button">Sign out</button></div>
   </aside>
   <main>
-    <header class="topbar"><div class="topbar-title"><span class="eyebrow">OBAFFLE / HOME INFRASTRUCTURE</span><h1 id="page-title">Server room</h1><a class="obama-link" href="/obama/">Obama controls</a><div class="top-actions"><span id="last-sync" class="muted"></span><button id="refresh" class="secondary">Refresh</button></div></div><nav class="top-nav" aria-label="Quick navigation"><button data-view="servers" class="active">Servers</button><button data-view="console">Console</button><button data-view="updates">Updates</button><button data-view="backups">Backups</button><button data-view="processes">Processes</button><button data-view="settings">Settings</button></nav></header>
+    <header class="topbar"><div class="topbar-title"><span class="eyebrow">OBAFFLE / HOME INFRASTRUCTURE</span><h1 id="page-title">Server room</h1><a class="obama-link" href="/obama/">Obama controls</a><div class="top-actions"><span id="last-sync" class="muted"></span><button id="theme" class="secondary">Dark mode</button><button id="refresh" class="secondary">Refresh</button></div></div><nav class="top-nav" aria-label="Quick navigation"><button data-view="servers" class="active">Servers</button><button data-view="console">Console</button><button data-view="updates">Updates</button><button data-view="backups">Backups</button><button data-view="processes">Processes</button><button data-view="settings">Settings</button></nav></header>
+    <div id="debug-notice-banner" class="notice" role="note" hidden><strong>Server running in debug mode</strong> Server telemetry and console access are temporarily disabled. Contact Aiden to request server changes, including starting, stopping, or restarting the server.</div>
     <div id="connection-error" class="notice error" hidden role="alert"></div>
     <div id="job-banner" class="notice" hidden aria-live="polite"></div>
     <section id="view-servers" class="view servers-layout">
       <aside class="server-picker" aria-label="Server list"><div class="server-list-widget"><div class="picker-heading"><span class="eyebrow">YOUR SERVERS</span><span id="server-count" class="picker-count"></span></div><label class="search-label" for="server-search">Search servers</label><input id="server-search" type="search" placeholder="Find a server" autocomplete="off"><div id="server-list" class="server-list"></div><button id="register-server" class="primary full">+ Add a server</button></div><section class="calendar-widget" aria-label="Activity calendar"><div class="calendar-header"><strong id="calendar-month"></strong><span id="calendar-subtitle">Recent activity</span></div><div id="activity-calendar" class="calendar-days"></div></section></aside>
-      <div class="servers-content"><div class="intro"><div><span class="eyebrow">YOUR WORLDS</span><h2 id="selected-server-title">Server overview</h2><p class="muted">Manage your server and see what happened recently.</p></div></div>
+      <div class="servers-content"><div class="intro"><div><span class="eyebrow">YOUR WORLDS</span><h2 id="selected-server-title">Server overview</h2><div id="metrics" aria-label="Minecraft server statistics"></div></div></div>
       <div id="summary" class="summary-grid"></div><div id="server-cards" class="server-grid"></div>
       <section id="atm10-preload" class="panel preload-panel" aria-label="Overworld preload" hidden></section>
       <div class="section-heading"><h2>Recent activity</h2><span class="muted">Operations and alerts</span></div><div id="activity" class="panel"></div></div>
@@ -43,7 +44,8 @@
       <div class="section-heading"><div><h2>Console</h2><p class="muted">Recent output and Minecraft commands.</p></div><select id="console-server" aria-label="Console server"></select></div>
       <div class="console-panel"><div class="console-bar"><span>LIVE OUTPUT</span><button id="console-refresh" class="text-button">Refresh output</button></div><pre id="console-output" tabindex="0">Select a server.</pre>
       <form id="command-form"><span aria-hidden="true">›</span><input id="command" placeholder="Type a Minecraft command, e.g. list" autocomplete="off" aria-label="Minecraft command"><button class="primary" type="submit">Send</button></form></div>
-      <p class="fine">Commands are sent to the server console. Responses appear above. Use server controls to stop or restart.</p>
+      <p id="console-help" class="fine">Commands are sent to the server console. Responses appear above. Use server controls to stop or restart.</p>
+      <p id="console-debug-help" class="fine" hidden>Console access is disabled during debug mode. Contact Aiden to request changes.</p>
     </section>
     <section id="view-updates" class="view" hidden>
       <div class="section-heading"><div><h2>Keep your pack current.</h2><p class="muted">Review the release. We’ll keep a copy of the old world.</p></div><button id="check-updates" class="secondary">Check for updates</button></div>
@@ -68,5 +70,23 @@
     <footer>OBAFFLE <span>Built for your corner of the internet.</span></footer>
   </main>
 </div>
+<dialog id="debug-notice" aria-labelledby="debug-notice-title">
+  <form method="dialog">
+    <p class="eyebrow">ADMINISTRATOR NOTICE</p>
+    <h2 id="debug-notice-title">Server running in debug mode</h2>
+    <p>All server-related telemetry and console access are temporarily disabled while the server is running in a debug state.</p>
+    <p>Please contact Aiden to request any server changes, including starting, stopping, or restarting the server.</p>
+    <div class="modal-actions"><button class="primary" autofocus>Got it</button></div>
+  </form>
+</dialog>
+<dialog id="changes" aria-labelledby="changes-title">
+  <form method="dialog">
+    <p class="eyebrow">SERVER ROOM UPDATE</p>
+    <h2 id="changes-title">What’s new</h2>
+    <p><strong>Live Minecraft stats</strong><br>Choose a server to see its tick rate, online players, RAM and CPU usage. A dash means a reading isn’t available yet.</p>
+    <p><strong>Light and dark modes</strong><br>Switch modes next to Refresh. This browser remembers your choice.</p>
+    <div class="modal-actions"><button class="primary" autofocus>Got it</button></div>
+  </form>
+</dialog>
 <dialog id="modal"><div id="modal-content"></div></dialog><div id="toast" role="status" hidden></div>
 </body></html>

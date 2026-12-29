@@ -250,6 +250,60 @@ class PanelTest(unittest.TestCase):
             app.monitor_once(self.store, manager)
             check.assert_not_called()
 
+    def test_background_tps_delivers_once_after_five_minutes_and_rearms(self):
+        application = app.create_app(self.store)
+        manager = application.extensions['manager']
+        server = dict(manager.server('atm10'), installed=True)
+        manager.save_server(server)
+        self.store.put('ntfy_url', 'https://ntfy.sh/test-fixture')
+        self.store.put('subscriptions', [{'endpoint': 'https://fcm.googleapis.com/fake'}])
+        log = Path(server['directory']) / 'logs/latest.log'
+        log.parent.mkdir(parents=True)
+        log.touch()
+
+        def poll(second, tps=None):
+            clock.return_value = second
+            if tps is not None:
+                with log.open('a') as stream:
+                    stream.write(f'[12:00] [Server thread/INFO]: Overall: {tps} TPS\n')
+            app.monitor_tps(application)
+
+        with patch('metrics.time.monotonic') as clock, patch('system.console') as send, \
+             patch('system.run', return_value='ActiveState=active\nInvocationID=abc') as unit:
+            self.store.put('minecraft_debug_mode', True)
+            poll(0)
+            self.store.put('minecraft_debug_mode', False)
+            with patch.object(manager, 'active_job', return_value={'server': 'atm10'}):
+                poll(15)
+            unit.assert_not_called()
+            poll(30)
+            # A missed sample must break the streak, even with a low result still in the log.
+            for second in range(45, 240, 15):
+                poll(second, 12)
+            poll(240)
+            for second in range(255, 555, 15):
+                poll(second, 17.5)
+            self.assertEqual(self.store.events(), [])
+            poll(555, 17.5)
+            self.assertEqual(len(self.store.events()), 1)
+            for second in range(570, 900, 15):
+                poll(second, 12)
+            self.assertEqual(len(self.store.events()), 1)
+            event = self.store.events()[0]
+            self.assertEqual(event['kind'], 'low-tps')
+            self.assertIn('All the Mods 10', event['message'])
+            self.assertIn('17.50 TPS', event['message'])
+            with self.store.connect() as db:
+                rows = db.execute('SELECT payload FROM deliveries').fetchall()
+            self.assertEqual(len(rows), 2)
+            for row in rows:
+                self.assertEqual(json.loads(row['payload'])['tag'], 'low-tps')
+            poll(900, 18)
+            for second in range(915, 1216, 15):
+                poll(second, 17)
+            self.assertEqual(len(self.store.events()), 2)
+            self.assertTrue(all(c.args[1] == 'neoforge tps' for c in send.call_args_list))
+
     def test_notification_failure_is_durable_and_retried(self):
         self.store.put('ntfy_url', 'https://ntfy.sh/test-fixture')
         notifications.enqueue(self.store, 'Test', 'Delivery test')

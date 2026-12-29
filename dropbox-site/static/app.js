@@ -97,10 +97,12 @@ if (form) {
       progressBar.value = percent;
       progressPercent.textContent = `${percent}%`;
     };
+    let activeUpload = null;
     try {
       for (const file of files) {
         progressLabel.textContent = `Uploading ${file.name}`;
         const upload = await api('/api/uploads', { name: file.name, size: file.size, folder_id: folderId });
+        activeUpload = upload.id;
         for (let offset = 0; offset < file.size; offset += chunkSize) {
           const blob = file.slice(offset, offset + chunkSize);
           await sendChunk(upload.id, offset, blob, sent => update(completed + offset + sent));
@@ -108,6 +110,7 @@ if (form) {
         }
         progressLabel.textContent = `Finishing ${file.name}`;
         await api(`/api/uploads/${encodeURIComponent(upload.id)}/finish`);
+        activeUpload = null;
         completed += file.size;
       }
       progressBar.value = 100;
@@ -115,6 +118,7 @@ if (form) {
       progressLabel.textContent = 'Done. Refreshing your files…';
       window.location.reload();
     } catch (error) {
+      if (activeUpload) await api(`/api/uploads/${encodeURIComponent(activeUpload)}/cancel`).catch(() => {});
       errorBox.textContent = error.message;
       errorBox.hidden = false;
       progressLabel.textContent = 'Upload stopped';

@@ -1,6 +1,3 @@
-const dialog = document.querySelector('#connection');
-document.querySelector('#soul').addEventListener('click', () => dialog.showModal());
-
 if (matchMedia('(pointer: fine) and (prefers-reduced-motion: no-preference)').matches) {
   for (const card of document.querySelectorAll('.card')) {
     card.addEventListener('pointermove', (event) => {
@@ -16,7 +13,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let leaving = false;
 
 document.addEventListener('click', (event) => {
-  const link = event.target.closest('a.card, .open');
+  const link = event.target.closest('a.card');
   if (!link || event.defaultPrevented || event.button !== 0 ||
       event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
       reducedMotion.matches) return;
@@ -25,8 +22,7 @@ document.addEventListener('click', (event) => {
   if (leaving) return;
   leaving = true;
 
-  const tile = link.classList.contains('open') ? document.querySelector('#soul') : link;
-  if (dialog.open) dialog.close();
+  const tile = link;
 
   const bounds = launcher.getBoundingClientRect();
   const tileBounds = tile.getBoundingClientRect();
@@ -43,4 +39,29 @@ document.addEventListener('click', (event) => {
 window.addEventListener('pageshow', () => {
   leaving = false;
   launcher.classList.remove('departing');
+});
+
+const mediaMenu = document.querySelector('#media-menu');
+const dashboards = [
+  ['Prowlarr', 'Indexers', 9696],
+  ['Jackett', 'Tracker feeds', 9117],
+  ['Radarr', 'Movies', 7878],
+  ['Sonarr', 'TV shows', 8989],
+  ['Lidarr', 'Music', 8686],
+  ['Portainer', 'Containers', 9443],
+  ['qBittorrent', 'Torrents', 8080],
+  ['SABnzbd', 'Usenet', 8081],
+];
+for (const [name, role, port] of dashboards) {
+  const link = document.createElement('a');
+  link.href = 'https://192.168.1.222:' + port;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  const caption = document.createElement('small');
+  caption.textContent = role;
+  link.append(name, caption);
+  document.querySelector('#dashboards').append(link);
+}
+document.querySelector('#media').addEventListener('click', () => {
+  mediaMenu.showModal();
 });

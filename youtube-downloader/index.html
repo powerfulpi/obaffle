@@ -1,16 +1,439 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TubeDrop</title>
+<html lang="en" data-app="youtube-downloader"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>you · by shantry</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400&amp;family=DM+Sans:wght@400;500;600;700;800;900;1000&amp;family=Satisfy&amp;display=swap">
+<link rel="stylesheet" href="https://drop.shantry.com/static/shantry-transition/linkTransition.css?v=2">
+<script src="https://drop.shantry.com/static/shantry-transition/linkArrival.js?v=1"></script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23ffbe42' d='M5 1h6v6h4l-7 7-7-7h4zM1 14h14v2H1z'/%3E%3C/svg%3E">
 <style>
-:root{font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:#e8edf5;background:#0b1020}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 20% 0%,#1b2c54 0,transparent 40%),#0b1020}main{max-width:900px;margin:auto;padding:52px 24px}header{display:flex;align-items:center;gap:14px;margin-bottom:42px}.logo{display:grid;place-items:center;background:#ff4b62;color:white;width:48px;height:48px;border-radius:15px;font-size:24px;font-weight:900}h1{font-size:28px;margin:0;letter-spacing:-.04em}header p{margin:3px 0 0;color:#94a3b8}section{background:#141c30;border:1px solid #2c3851;border-radius:20px;padding:28px;margin-bottom:24px;box-shadow:0 20px 50px #0002}h2{font-size:19px;margin:0 0 20px}.download{display:inline-block;background:#ff526b;color:white;text-decoration:none;border-radius:10px;padding:12px 18px;font-weight:750;margin-top:14px}.download:hover{background:#ff6e82}.filelinks{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.filelinks a{font-size:12px;color:#ff9cac}.previous>summary{cursor:pointer;color:#e8edf5;font-size:18px;font-weight:750;list-style:none}.previous>summary::-webkit-details-marker{display:none}.previous>summary:before{content:"▸ ";color:#ff6e82}.previous[open]>summary:before{content:"▾ "}.previous #files{margin-top:16px}label{display:block;font-size:13px;font-weight:700;color:#aebbd0;margin-bottom:8px}input[type=url],select{width:100%;background:#0d1528;border:1px solid #3a4965;border-radius:10px;color:#eef3fa;padding:14px;font:inherit;outline:none}input:focus,select:focus{border-color:#ff6678}input::placeholder{color:#6e7c95}.row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0}.check{display:flex;align-items:center;gap:10px;color:#e8edf5;font-size:14px;margin:0 0 22px}.check input{accent-color:#ff526b;width:17px;height:17px}button{border:0;border-radius:10px;background:#ff526b;color:white;padding:13px 21px;font:inherit;font-weight:750;cursor:pointer}button:hover{background:#ff6e82}button:disabled{opacity:.55;cursor:not-allowed}.top{display:flex;align-items:center;justify-content:space-between;gap:15px}.path{color:#8fa0b9;font-size:13px;overflow-wrap:anywhere}.job{padding:18px 0;border-top:1px solid #2c3851}.job:first-of-type{border-top:0}.jobtop{display:flex;justify-content:space-between;gap:12px;align-items:start}.url{font-weight:650;overflow-wrap:anywhere}.meta{font-size:13px;color:#9baac1;margin-top:5px}.pill{border-radius:99px;padding:5px 9px;background:#283650;color:#b5c4dc;font-size:12px;white-space:nowrap}.pill.done{background:#143c31;color:#6fe0ad}.pill.error{background:#552332;color:#ff9cad}.pill.running{background:#3e3555;color:#d6b8ff}.bar{height:7px;background:#2a3650;border-radius:9px;margin:15px 0 8px;overflow:hidden}.bar span{display:block;height:100%;background:#ff526b}.current{font-size:12px;color:#9baac1;overflow-wrap:anywhere}.actions{display:flex;justify-content:space-between;align-items:center;margin-top:12px}.ghost{background:#2c3851;padding:8px 11px;font-size:12px}.ghost:hover{background:#3b4a67}details{margin-top:10px;color:#9baac1;font-size:12px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;background:#0d1528;padding:12px;border-radius:8px}#message{margin-top:14px;color:#ff9cad;min-height:20px}.empty{color:#9baac1;font-size:14px}footer{color:#8291a9;font-size:12px;line-height:1.5}@media(max-width:600px){main{padding:26px 16px}.row{grid-template-columns:1fr}section{padding:20px}}
-</style></head><body><main><header><div class="logo">▶</div><div><h1>TubeDrop</h1><p>Local YouTube downloads, made simple.</p></div></header>
-<section><div class="top"><h2>New download</h2><button class="ghost" id="logout" type="button">Sign out</button></div><form id="form"><label for="url">YouTube video or playlist URL</label><input id="url" type="url" placeholder="https://www.youtube.com/watch?v=..." required><div class="row"><div><label for="format">Format</label><select id="format"><option value="mp3">MP3 audio</option><option value="mp4">MP4 video</option></select></div><div><label for="quality">Quality</label><select id="quality"></select></div></div><label class="check"><input type="checkbox" id="playlist" checked> Download the full playlist when a playlist URL is provided</label><button id="submit" type="submit">Start download</button><div id="message" role="alert"></div></form></section>
-<section><div class="top"><h2>Recent jobs</h2><span class="path" id="path"></span></div><div id="jobs" class="empty">No downloads yet.</div></section><section><details class="previous" id="previous"><summary>View previous downloads</summary><div id="files" class="empty">Open to load saved files.</div></details></section><footer>Only download content you have permission to save. The app listens on localhost; your tunnel controls remote access.</footer></main>
+:root {
+  color-scheme:dark;
+  --ink:#f5efe2;
+  --muted:#aaa9a5;
+  --accent:#ffc34b;
+  --edge:#454549;
+  --mono:ui-monospace,'Courier New',monospace;
+  font:16px/1.45 'DM Sans',system-ui,sans-serif;
+  background:#101012;
+  color:var(--ink);
+}
+* {box-sizing:border-box}
+body {
+  margin:0;
+  min-height:100svh;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='1' cy='1' r='.85' fill='%232a2a2c'/%3E%3C/svg%3E");
+}
+main {width:min(760px,92%);margin:auto;padding:clamp(32px,10svh,124px) 0 36px}
+h1,h2,p,fieldset {margin:0}
+a {color:inherit;text-underline-offset:4px}
+a:hover,summary:hover {color:var(--accent)}
+button,select,input {font:inherit;color:inherit;min-width:0}
+button,select,summary,.check,.key {cursor:pointer}
+:focus-visible,.key:has(:focus-visible) {outline:2px solid #92c8ff;outline-offset:4px}
+[hidden] {display:none!important}
+.deck {
+  background:#232326;
+  border:1px solid #4e4e51;
+  border-radius:9px;
+  box-shadow:inset 0 1px #ffffff19,0 5px #171719,0 6px #38383b,0 12px 18px #0005;
+  --pad:32px;
+}
+header,.row,.brand,.controls,.top,.check,.socket,.key,.actions,footer,nav,.file {display:flex;align-items:center}
+header,.row,.top,.actions,footer,.file {justify-content:space-between;gap:16px}
+header {padding:24px var(--pad);border-bottom:1px solid #101012;box-shadow:0 1px #ffffff14}
+.brand {gap:12px}
+.mark {width:49px;color:var(--accent)}
+h1 {font-size:52px;line-height:1;letter-spacing:-.075em;font-weight:1000;transform:skewX(-9deg)}
+.credit {white-space:nowrap;margin:11px 0 0 4px;font:21px Satisfy,cursive;color:#d5b57f;text-decoration:none}
+#meter {display:flex;gap:3px;align-items:end;height:40px}
+#meter i {width:5px;background:var(--accent);height:calc(var(--n)*4px);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='5' height='4'%3E%3Cpath fill='black' d='M0 1h5v3H0z'/%3E%3C/svg%3E")}
+@keyframes bounce {50% {height:calc(var(--peak)*4px)}}
+@keyframes drop {50% {transform:translateY(4px)}}
+@media(prefers-reduced-motion:no-preference) {
+  #meter.pulse i,header:hover #meter i {animation:bounce .48s ease-in-out var(--delay) 2}
+  #meter.active i {animation:bounce .65s ease-in-out var(--delay) infinite}
+  .brand:hover .arrow,#submit:hover svg,.done .state {animation:drop .45s ease}
+}
+form {padding:28px var(--pad) 32px}
+.caption,legend,.state,.private {display:block;font: bold 12px/1.4 var(--mono);letter-spacing:.12em;color:#c9c7c1;text-transform:uppercase;padding:0;margin-bottom:9px}
+.socket,select {border:1px solid #545458;border-radius:5px;background:#111113;box-shadow:inset 0 2px 4px #0007,0 1px #ffffff14}
+.socket {padding:7px;gap:10px}
+.socket:focus-within,select:focus {border-color:var(--accent)}
+#url {background:none;border:none;outline:0;flex:1;padding:0 8px;height:44px;font-size:18px}
+#url::placeholder {color:#929297}
+button,.key,.download {border:1px solid #535358;border-radius:4px;background:#333338;box-shadow:inset 0 1px #ffffff12,0 3px #111113;padding:10px 18px;font-weight:700;text-decoration:none;transition:background .12s,transform .12s}
+button:hover,.key:hover {background:#404046}
+button:active,.key:active,.download:active {transform:translateY(2px);box-shadow:none}
+button:disabled {opacity:.65;cursor:wait}
+#paste {padding:8px 18px;font-size:14px;box-shadow:0 1px #000}
+.controls {gap:24px;margin:24px 0 30px}
+fieldset {border:0;padding:0;flex:1.35;min-width:0}
+.keys {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.key {position:relative;height:52px;justify-content:center;gap:10px;padding:0;font-size:18px;font-weight:800}
+.key input {position:absolute;opacity:0;width:1px;height:1px}
+.key:has(:checked) {color:var(--accent);background:#171719;border-color:var(--accent);box-shadow:inset 0 2px 5px #0007}
+.key svg {width:24px;fill:none;stroke:currentColor;stroke-width:2}
+.quality {flex:1;position:relative;min-width:0}
+select {appearance:none;width:100%;height:52px;padding:0 36px 0 16px;font-weight:600}
+.quality:after {content:"";position:absolute;right:20px;bottom:23px;width:7px;height:7px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.check {gap:10px;font-size:15px;font-weight:500;min-height:44px}
+.check input {margin:0;accent-color:var(--accent);width:19px;height:19px;cursor:pointer}
+#submit,.download {display:inline-flex;align-items:center;justify-content:center;gap:12px;color:#191613;background:var(--accent);border-color:#ffdb8a;box-shadow:0 3px #aa7217,0 5px #121214;font-weight:900}
+#submit {font-size:18px;letter-spacing:-.025em;width:44%;height:54px}
+#submit:hover,.download:hover {background:#ffd376}
+#submit:active,.download:active {box-shadow:0 1px #aa7217}
+[role=alert]:not(:empty),#connection:not(:empty) {margin-top:18px;color:#ffab98}
+.queue,#library {margin-top:42px}
+h2,.previous>summary {font-size:21px;letter-spacing:-.035em;font-weight:800}
+.note,.meta,.current,.file,details {color:var(--muted);font-size:14px}
+.note {display:flex;gap:7px;align-items:center;font-size:13px}
+#jobs {margin:15px 0 24px}
+.empty {display:flex;align-items:center;justify-content:center;gap:18px;min-height:116px;background:#171719;border:1px dashed #48484b;border-radius:5px;color:var(--muted);font-size:15px}
+.job,.file {padding:20px 0;border-top:1px solid var(--edge);overflow-wrap:anywhere}
+.job .top {align-items:start}
+.state {margin:3px 0 0;flex:none;color:var(--accent)}
+.done .state,.done .title {color:#a3dfaf}
+.error .state {color:#ffab98}
+.cancelled .state {color:var(--muted)}
+.title {font-weight:700}
+.meta,.current,details {margin-top:7px}
+.current,pre {font:13px/1.6 var(--mono)}
+.bar {margin:16px 0 10px;background:#373739}
+.bar span {display:block;height:12px;background:var(--accent);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='12'%3E%3Cpath d='M0 0h8v12H0z'/%3E%3C/svg%3E")}
+.download,.filelinks,.actions {margin:14px 0}
+.filelinks {display:grid;gap:8px}
+.actions button,#logout {font-size:14px;padding:7px 13px}
+pre {white-space:pre-wrap;max-height:180px;overflow:auto;background:#080809;padding:12px}
+.previous>summary,.file a {color:var(--ink)}
+.private {color:var(--accent);margin:5px 0 0}
+.admin {--accent:#92c8ff}
+.admin #submit,.admin .download {border-color:#c2deff;box-shadow:0 3px #457ab1}
+.admin #submit:hover,.admin .download:hover {background:#b9dbff}
+footer {color:#a3a2a4;font-size:13px}
+nav {gap:20px}
+footer a {text-decoration:none}
+footer a:hover {text-decoration:underline}
+@media(max-width:660px) {
+  main {padding:26px 0}
+  .deck {--pad:20px}
+  .admin h1 {font-size:26px}
+  .admin .mark {width:28px}
+  #logout {padding:8px}
+  .private {font-size:11px}
+  .controls {display:block;margin:20px 0 12px}
+  .quality {display:block;margin-top:21px}
+  .row,footer {flex-direction:column;align-items:stretch;gap:12px}
+  #submit {width:100%}
+  #url {font-size:16px;padding:0 4px}
+  #paste {padding:9px 12px}
+  h1 {font-size:40px}
+  .mark {width:36px}
+  .brand {gap:8px}
+  .credit {font-size:17px;margin:6px 0 0 1px}
+  #meter {gap:2px;transform:scaleY(.75)}
+  #meter i {width:3px}
+  #meter i:nth-child(n+11) {display:none}
+  header {padding-block:16px;gap:6px}
+  form {padding-block:20px 24px}
+  .queue {margin-top:32px}
+  .top {flex-wrap:wrap;gap:6px}
+  .note {font-size:12px}
+  .job .top {flex-direction:column-reverse}
+  footer {text-align:center}
+  nav {justify-content:center}
+  nav a {padding:10px 0}
+}
+@media(max-width:385px) {
+  .deck {--pad:14px}
+  #meter {display:none}
+  #paste {padding:8px}
+  h1 {font-size:30px}
+  #url {font-size:16px}
+  .socket {gap:2px}
+}
+</style></head>
+<body>
+<main>
+<section class="deck" aria-label="New download">
+  <header>
+    <div class="brand">
+      <svg class="mark" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+        <path class="arrow" d="M9 0h6v2H9zm0 3h6v2H9zm0 3h6v5h5v2h-2v2h-2v2h-2v2h-4v-2H8v-2H6v-2H4v-2h5z"/>
+        <path d="M1 17h3v4h16v-4h3v7H1z"/>
+      </svg>
+      <h1>you</h1>
+      <a class="credit" href="https://shantry.com/" aria-label="Home — shantry.com">by Shantry</a>
+    </div>
+    <div id="meter" aria-hidden="true"></div>
+    <button id="logout" type="button" hidden>Sign out</button>
+  </header>
+  <form id="form">
+    <label class="caption" for="url">YouTube URL</label>
+    <div class="socket">
+      <input id="url" type="url" placeholder="Video or playlist link" spellcheck="false" autocapitalize="none" required>
+      <button id="paste" type="button">Paste</button>
+    </div>
+    <div class="controls">
+      <fieldset>
+        <legend>Format</legend>
+        <div class="keys">
+          <label class="key">
+            <input type="radio" name="format" value="mp3" aria-label="MP3 audio" checked>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m4-8v12M10 2v20m4-15v10m4-12v14m4-10v6"/></svg>MP3
+          </label>
+          <label class="key">
+            <input type="radio" name="format" value="mp4" aria-label="MP4 video">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h20v18H2zM6 3v18M18 3v18M2 9h4m12 0h4M2 15h4m12 0h4"/><path fill="currentColor" stroke="none" d="M10 8v8l6-4z"/></svg>MP4
+          </label>
+        </div>
+      </fieldset>
+      <div class="quality">
+        <label class="caption" for="quality">Quality</label>
+        <select id="quality"></select>
+      </div>
+    </div>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="playlist" checked>Download full playlist</label>
+      <button id="submit" type="submit"><svg width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M2 13v5h16v-5"/></svg>Start download</button>
+    </div>
+    <div id="message" role="alert"></div>
+    <div id="connection" role="status"></div>
+  </form>
+</section>
+<section class="queue">
+  <div class="top">
+    <h2>Downloads</h2>
+    <span class="note" id="path"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4v4l3 2"/></svg>Files expire after 1 hour</span>
+  </div>
+  <div id="jobs">
+    <div class="empty" id="empty">
+      <svg width="52" viewBox="0 0 52 40" aria-hidden="true" fill="#989799">
+        <path d="M2 12h14v2h3v2h21v20H2z" fill="#414145"/>
+        <path d="M0 10h16v2H2v10h4v2H2v10h2v2h34v-2h2V24H6v-2h34v-4h-4v-2h6v20h-2v2H2v-2H0zm16 2h3v2h-3zm3 2h11v2H19z"/>
+        <path d="M10 28h6v2h-6zm14 0h6v2h-6zM18 31h4v2h-4z"/>
+        <path d="M31 7h7v2h-2v2h-2v1h4v2h-7v-2h1v-2h2V9h-3zM41 0h10v2h-2v2h-2v2h-2v2h6v2H41V8h1V6h2V4h2V2h-5z"/>
+      </svg>
+      No downloads yet
+    </div>
+  </div>
+</section>
+<section id="library" hidden>
+  <details class="previous" id="previous"><summary>View previous downloads</summary><div id="files"></div></details>
+</section>
+<footer>
+  <p>Only download content you have permission to save.</p>
+  <nav><a href="https://shantry.com/privacy/index.html#you" rel="noreferrer">Privacy</a>
+  <a href="https://shantry.com/terms/index.html#you" rel="noreferrer">Terms</a>
+  <a id="admin-link" href="/admin">Admin</a></nav>
+</footer>
 <script>
-const $=id=>document.getElementById(id), qualities={mp3:[['0','Best VBR'],['192K','192 kbps'],['128K','128 kbps'],['320K','320 kbps']],mp4:[['1080','1080p'],['720','720p'],['480','480p'],['360','360p'],['1440','1440p'],['2160','2160p']]};
-function qualityOptions(){const previous=$('quality').value;$('quality').replaceChildren(...qualities[$('format').value].map(([v,t])=>{let o=document.createElement('option');o.value=v;o.textContent=t;return o}));if(qualities[$('format').value].some(([v])=>v===previous))$('quality').value=previous}$('format').addEventListener('change',qualityOptions);qualityOptions();
-function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
-async function refresh(){try{const r=await fetch('/api/jobs');const data=await r.json();$('path').textContent=data.output;$('jobs').replaceChildren();if(!data.ready){$('message').textContent='Install yt-dlp and FFmpeg to start downloading.'}if(!data.jobs.length){$('jobs').textContent='No downloads yet.';return}for(const j of data.jobs){const box=el('div','job'),top=el('div','jobtop'),left=el('div'),title=el('div','url',j.url),meta=el('div','meta',`${j.format.toUpperCase()} · ${j.quality}${j.format==='mp4'?'p':''} · ${j.playlist?'Playlist enabled':'Single video'}`),pill=el('span','pill '+j.status,j.status);left.append(title,meta);top.append(left,pill);box.append(top);if(j.status==='running'){const bar=el('div','bar'),fill=el('span');fill.style.width=j.progress+'%';bar.append(fill);box.append(bar)}if(j.current)box.append(el('div','current',j.current));if(j.status==='done'&&j.files.length){const primary=el('a','download',j.files.length>1?'Download ZIP':'Download file');primary.href=j.files.length>1?'/api/jobs/'+encodeURIComponent(j.id)+'/zip':'/files/'+j.files[0].split('/').map(encodeURIComponent).join('/');box.append(primary);if(j.files.length>1){const links=el('div','filelinks');for(const name of j.files){const link=el('a',null,name.split('/').pop());link.href='/files/'+name.split('/').map(encodeURIComponent).join('/');links.append(link)}box.append(links)}}const actions=el('div','actions');actions.append(el('span','meta',j.progress?`${j.progress.toFixed(1)}% of current item`:''));if(['queued','running'].includes(j.status)){const stop=el('button','ghost','Cancel');stop.onclick=async()=>{await fetch('/api/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:j.id})});refresh()};actions.append(stop)}box.append(actions);if(j.log.length){const details=el('details'),summary=el('summary',null,'Show activity log'),pre=el('pre',null,j.log.join('\n'));details.append(summary,pre);box.append(details)}$('jobs').append(box)}}catch(e){$('message').textContent='Cannot reach the local downloader.'}}
-async function refreshFiles(){try{const r=await fetch('/api/files'),data=await r.json();$('files').replaceChildren();if(!data.files.length){$('files').textContent='No files yet.';return}for(const file of data.files){const row=el('div','job'),link=el('a','url',file.name);link.href='/files/'+file.name.split('/').map(encodeURIComponent).join('/');link.style.color='#ff8b9b';row.append(link,el('div','meta',`${(file.size/1048576).toFixed(1)} MB`));$('files').append(row)}}catch(e){$('files').textContent='Could not load saved files.'}}
-$('form').addEventListener('submit',async e=>{e.preventDefault();$('message').textContent='';$('submit').disabled=true;try{const r=await fetch('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:$('url').value.trim(),format:$('format').value,quality:$('quality').value,playlist:$('playlist').checked})});const data=await r.json();if(!r.ok)throw Error(data.error||'Could not start download');$('url').value='';await refresh()}catch(err){$('message').textContent=err.message}finally{$('submit').disabled=false}});refresh();setInterval(refresh,1200);$('previous').addEventListener('toggle',()=>{if($('previous').open)refreshFiles()});setInterval(()=>{if($('previous').open)refreshFiles()},5000);
-$('logout').onclick=async()=>{await fetch('/api/logout',{method:'POST'});location.replace('/')};
-</script></body></html>
+const $ = id => document.getElementById(id);
+const admin = location.pathname.startsWith('/admin');
+const apiHeaders = admin ? {'X-TubeDrop-Admin':'1'} : {};
+const format = () => $('form').elements.format.value;
+const qualities = {
+  mp3: [['0','Best VBR'],['192K','192 kbps'],['128K','128 kbps'],['320K','320 kbps']],
+  mp4: [['1080','1080p'],['720','720p'],['480','480p'],['360','360p'],['1440','1440p'],['2160','2160p']]
+};
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+if (admin) {
+  document.title = 'you · Admin';
+  document.body.classList.add('admin');
+  document.querySelector('.credit').replaceWith(el('span','private','Admin'));
+  $('meter').hidden = true;
+  $('library').hidden = $('logout').hidden = false;
+  $('admin-link').textContent = 'Public site';
+  $('admin-link').href = '/';
+  $('path').textContent = 'Private library';
+  document.querySelector('footer p').textContent = 'Admin downloads stay in your private library.';
+}
+const meter = $('meter');
+[1,2,4,3,6,8,5,3,4,2,3,6,9,7,4,6,5,3,2,4,5,3,2,1].forEach((n,i) => {
+  const bar = el('i');
+  bar.style.setProperty('--n', n);
+  bar.style.setProperty('--peak', 1+(i*7)%10);
+  bar.style.setProperty('--delay', -(i%7)*.07+'s');
+  meter.append(bar);
+});
+let pulseTimer;
+function pulse() {
+  meter.classList.add('pulse');
+  clearTimeout(pulseTimer);
+  pulseTimer = setTimeout(()=>meter.classList.remove('pulse'),1000);
+}
+function qualityOptions() {
+  $('quality').replaceChildren(...qualities[format()].map(([value,label])=>new Option(label,value)));
+}
+document.querySelector('fieldset').onchange = () => {qualityOptions(); pulse()};
+qualityOptions();
+function updatePaste() {
+  $('paste').textContent = $('url').value ? 'Clear' : 'Paste';
+  $('message').textContent = '';
+}
+$('url').oninput = updatePaste;
+$('paste').onclick = async () => {
+  const input = $('url');
+  input.focus();
+  try {
+    input.value = input.value ? '' : (await navigator.clipboard.readText()).trim();
+    updatePaste();
+    if (input.value) pulse();
+  } catch {
+    $('message').textContent = 'Clipboard unavailable. Paste the link directly into the URL field.';
+  }
+};
+async function post(path, data) {
+  const response = await fetch('/api/'+path, {
+    method:'POST', headers:{'Content-Type':'application/json',...apiHeaders}, body:JSON.stringify(data)
+  });
+  if (!response.ok) throw Error((await response.json()).error || 'Request failed.');
+}
+function fileLink(name, id) {
+  const prefix = admin ? '/files/' : '/temporary/'+encodeURIComponent(id)+'/';
+  const link = el('a', '', name.split('/').pop());
+  link.href = prefix+name.split('/').map(encodeURIComponent).join('/');
+  return link;
+}
+function addDownloads(box, job) {
+  const many = job.files.length > 1;
+  const primary = many ? el('a') : fileLink(job.files[0], job.id);
+  if (many) primary.href = '/api/jobs/'+encodeURIComponent(job.id)+'/zip';
+  primary.className = 'download';
+  primary.textContent = many ? 'Download ZIP ('+job.files.length+' files)' : 'Download file';
+  box.append(primary);
+  if (many) {
+    const links = el('div','filelinks');
+    for (const name of job.files) links.append(fileLink(name,job.id));
+    box.append(links);
+  }
+}
+async function cancel(id) {
+  try {
+    await post('cancel',{id});
+    refresh();
+  } catch (error) {
+    $('message').textContent = error.message;
+  }
+}
+const states = {queued:'Queued', running:'Running', done:'✓ Ready', error:'Failed', cancelled:'Cancelled'};
+function createJob(job) {
+  const box = el('article','job');
+  const top = el('div','top');
+  const title = el('div','title',job.url);
+  const state = el('span','state');
+  state.role = 'status';
+  top.append(title,state);
+  const quality = qualities[job.format].find(([key])=>key===job.quality)?.[1] || job.quality;
+  const meta = [job.format.toUpperCase(), quality, job.playlist?'Playlist enabled':'Single video'];
+  const bar = el('div','bar'), fill = el('span');
+  bar.append(fill);
+  const current = el('div','current');
+  const actions = el('div','actions'), percent = el('span','meta'), stop = el('button','','Cancel');
+  stop.onclick = () => cancel(job.id);
+  actions.append(percent,stop);
+  const downloads = el('div');
+  const log = el('details'), lines = el('pre');
+  log.append(el('summary','','Activity log'),lines);
+  box.append(top,el('div','meta',meta.join(' · ')),bar,current,actions,downloads,log);
+  $('jobs').prepend(box);
+  return {
+    box,
+    update(j) {
+      const running = j.status === 'running';
+      const ready = j.status === 'done' && j.files.length;
+      box.className = 'job '+j.status;
+      const status = states[j.status];
+      if (state.textContent !== status) state.textContent = status;
+      bar.hidden = !running;
+      fill.style.width = j.progress+'%';
+      actions.hidden = !running && j.status !== 'queued';
+      percent.textContent = running ? j.progress.toFixed(1)+'% of current item' : '';
+      const filename = ready ? j.files[0] : j.current;
+      const description = filename ? filename.split('/').pop() : '';
+      if (description !== current.textContent) current.textContent = description;
+      if (ready && !downloads.childElementCount) addDownloads(downloads,j);
+      log.hidden = !j.log.length;
+      const text = j.log.join('\n');
+      if (text !== lines.textContent) lines.textContent = text;
+    }
+  };
+}
+const rows = new Map();
+let requestNumber = 0;
+async function refresh() {
+  const number = ++requestNumber;
+  try {
+    const response = await fetch('/api/jobs',{headers:apiHeaders});
+    const data = await response.json();
+    if (number !== requestNumber) return;
+    if (admin && data.output !== 'Admin library') return location.reload();
+    $('connection').textContent = data.ready ? '' : 'Install yt-dlp and FFmpeg to start downloading.';
+    $('empty').hidden = !!data.jobs.length;
+    meter.classList.toggle('active',data.jobs.some(j=>j.status==='running'));
+    const ids = new Set(data.jobs.map(j=>j.id));
+    for (const [id,row] of rows) {
+      if (!ids.has(id)) {row.box.remove(); rows.delete(id)}
+    }
+    for (const job of data.jobs.reverse()) {
+      if (!rows.has(job.id)) rows.set(job.id,createJob(job));
+      rows.get(job.id).update(job);
+    }
+  } catch {
+    if (number === requestNumber) $('connection').textContent = 'Cannot reach you.shantry.com. Retrying…';
+  }
+}
+$('form').onsubmit = async event => {
+  event.preventDefault();
+  $('message').textContent = '';
+  $('submit').disabled = true;
+  try {
+    if (admin && !(await (await fetch('/api/session')).json()).authenticated) return location.reload();
+    await post('jobs', {url:$('url').value.trim(), format:format(), quality:$('quality').value, playlist:$('playlist').checked});
+    $('url').value = '';
+    updatePaste();
+    pulse();
+    await refresh();
+  } catch (error) {
+    $('message').textContent = error.message;
+  } finally {
+    $('submit').disabled = false;
+  }
+};
+async function refreshFiles() {
+  if (!$('previous').open) return;
+  try {
+    const response = await fetch('/api/files');
+    if (response.status === 401) return location.reload();
+    const {files} = await response.json();
+    const list = document.createDocumentFragment();
+    for (const file of files) {
+      const row = el('div','file');
+      const link = fileLink(file.name);
+      link.textContent = file.name;
+      row.append(link,el('span','meta',(file.size/1048576).toFixed(1)+' MB'));
+      list.append(row);
+    }
+    $('files').replaceChildren(files.length ? list : 'No files yet.');
+  } catch {
+    $('files').textContent = 'Could not load saved files.';
+  }
+}
+if (admin) {
+  $('previous').ontoggle = refreshFiles;
+  setInterval(refreshFiles,5000);
+  $('logout').onclick = async () => {
+    try {await post('logout',{}); location.replace('/admin')}
+    catch { $('message').textContent = 'Sign out failed. Try again.' }
+  };
+}
+async function poll() {
+  await refresh();
+  setTimeout(poll,1200);
+}
+poll();
+</script>
+</main></body></html>
